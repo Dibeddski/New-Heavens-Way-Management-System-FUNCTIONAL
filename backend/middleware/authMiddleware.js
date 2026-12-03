@@ -1,4 +1,5 @@
 const jwt = require("jsonwebtoken");
+const JWT_SECRET = process.env.JWT_SECRET || "YOUR_SUPER_SECRET_KEY";
 
 const verifyToken = (req, res, next) => {
   // 1. Get the token from the request header
@@ -14,7 +15,7 @@ const verifyToken = (req, res, next) => {
 
   try {
     // 3. Verify the token using your exact same secret key
-    const decoded = jwt.verify(token, "YOUR_SUPER_SECRET_KEY");
+    const decoded = jwt.verify(token, JWT_SECRET);
 
     // 4. Attach the decoded user payload to the request object
     // Now, any route after this can access req.user.employee_id!

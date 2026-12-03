@@ -59,12 +59,16 @@ router.get("/summary", async (req, res) => {
     // C. Fetch Active Transactions to calculate Overdue logic
     const activeTransactionsPromise = db.query(`
       SELECT 
-        t.transaction_id, t.client_id, CONCAT(c.first_name, ' ', c.last_name) AS client_name, 
-        t.professional_receipt AS pr_number, t.sales_invoice AS si_number, 
+        t.transaction_id, t.client_id, CONCAT(c.first_name, ' ', c.last_name) AS client_name,
+        c.contact_number,
+        p.plot_id,
+        CONCAT('Block ', p.block, ' Lot ', p.lot) AS plot_reference,
+        t.professional_receipt AS pr_number, t.sales_invoice AS si_number,
         t.plot_price, t.downpayment, t.due_date,
         t.remaining_balance, t.monthlypayment, t.date_created
-      FROM transactions t 
+      FROM transactions t
       JOIN clients c ON t.client_id = c.client_id
+      LEFT JOIN plots p ON t.plot_id = p.plot_id
       WHERE t.is_deleted = 0 AND c.is_deleted = 0 
         AND t.remaining_balance > 0 
         AND t.status NOT IN ('Paid', 'Cleared', 'Fully Paid', 'Completed')
@@ -72,7 +76,16 @@ router.get("/summary", async (req, res) => {
 
     // D. Operational Feed
     const activityPromise = db.query(
-      `SELECT 'audit' AS log_type, action_description AS description, employee_id AS operator, date_time AS log_date FROM audit_logs`,
+      `SELECT
+         'audit' AS log_type,
+         a.action_description AS description,
+         COALESCE(NULLIF(CONCAT_WS(' ', e.first_name, e.last_name), ''), 'System') AS operator,
+         a.date_time AS log_date,
+         a.action_type
+       FROM audit_logs a
+       LEFT JOIN employee e ON a.employee_id = e.employee_id
+       ORDER BY a.date_time DESC
+       LIMIT 8`,
     );
 
     // E. Calendar: Interments
@@ -97,13 +110,17 @@ router.get("/summary", async (req, res) => {
 
     let availableLots = 0;
     let occupiedLots = 0;
+    let reservedLots = 0;
 
     inventoryRows.forEach((row) => {
-      const currentStatus = row.status?.toLowerCase();
-      if (currentStatus === "available") availableLots = row.count;
+      const currentStatus = String(row.status || "").toLowerCase();
+      const count = Number(row.count) || 0;
+      if (currentStatus === "available") availableLots += count;
       if (currentStatus === "occupied" || currentStatus === "sold")
-        occupiedLots = row.count;
+        occupiedLots += count;
+      if (currentStatus === "reserved") reservedLots += count;
     });
+    const totalLots = availableLots + occupiedLots + reservedLots;
 
     // --- DYNAMIC DUE DATE & OVERDUE LOGIC ---
     const noticesRows = [];
@@ -139,16 +156,20 @@ router.get("/summary", async (req, res) => {
         // 1% Penalty per month overdue applied to remaining balance
         let penalty = 0;
         if (monthsOverdue > 0) {
-          penalty = parseFloat(txn.remaining_balance) * 0.01 * monthsOverdue;
+          penalty = parseFloat(txn.monthlypayment) * 0.01 * monthsOverdue;
         }
 
         noticesRows.push({
+          transaction_id: txn.transaction_id,
           client_id: txn.client_id,
           client_name: txn.client_name,
+          contact_number: txn.contact_number,
+          plot_id: txn.plot_id,
+          plot_reference: txn.plot_reference,
           pr_number: txn.pr_number,
           si_number: txn.si_number,
           days_overdue: daysOverdue,
-          remaining_balance: parseFloat(txn.remaining_balance) + penalty,
+          remaining_balance: parseFloat(txn.monthlypayment) + penalty,
         });
       }
     });
@@ -156,7 +177,12 @@ router.get("/summary", async (req, res) => {
     noticesRows.sort((a, b) => b.days_overdue - a.days_overdue);
 
     res.json({
-      inventory: { available: availableLots, occupied: occupiedLots },
+      inventory: {
+        total: totalLots,
+        available: availableLots,
+        occupied: occupiedLots,
+        reserved: reservedLots,
+      },
       recentTransactions: mixedTransactionsRows,
       overdueNotices: noticesRows.slice(0, 5),
       recentActivity: activityRows,

@@ -120,6 +120,10 @@ router.post("/", async (req, res) => {
       contact_number,
     } = req.body;
 
+    if (typeof password !== "string" || password.length < 12) {
+      return res.status(400).json({ error: "Password must be at least 12 characters long." });
+    }
+
     // 1. Check if username already exists
     const [existing] = await db.query(
       "SELECT username FROM employee WHERE username = ?",
@@ -180,6 +184,10 @@ router.put("/:id", async (req, res) => {
       role,
       contact_number,
     } = req.body;
+
+    if (password && password.trim() !== "" && password.length < 12) {
+      return res.status(400).json({ error: "Password must be at least 12 characters long." });
+    }
 
     // 1. Check if updating username conflicts with someone else
     const [existing] = await db.query(

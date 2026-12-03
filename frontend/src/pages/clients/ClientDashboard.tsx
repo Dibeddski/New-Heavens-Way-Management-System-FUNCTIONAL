@@ -1,8 +1,8 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
-import { ArrowLeft, User, FileText, Trash2, Paperclip } from "lucide-react";
+import { ArrowLeft, User, FileText, Trash2, Paperclip, Pencil } from "lucide-react";
 import { toast } from "sonner";
 
 // Custom UI
@@ -14,6 +14,8 @@ import {
   DataRow,
 } from "../../components/custom/client/ClientDashboardHelper";
 import TransactionDetailsModal from "@/components/modal/TransactionDetailsModal";
+import EditClientSheet from "@/components/forms/EditClientSheet";
+import { useAddress } from "@/hooks/useAddress";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:3000/api";
@@ -30,6 +32,12 @@ export default function ClientDashboard() {
   const queryClient = useQueryClient();
   const currentEmployeeId = localStorage.getItem("employee_id") || "";
   const currentEmployeeName = localStorage.getItem("userName") || "";
+  const [isEditClientOpen, setIsEditClientOpen] = useState(false);
+  const [editFormData, setEditFormData] = useState<any>({});
+  const [selectedProvince, setSelectedProvince] = useState("");
+  const [selectedCity, setSelectedCity] = useState("");
+  const [selectedBarangay, setSelectedBarangay] = useState("");
+  const { provinces = [], cities = [], barangays = [] } = useAddress(selectedProvince, selectedCity, selectedBarangay);
 
   // Modal and Drawer
   const [selectedTransactionForAction, setSelectedTransactionForAction] =
@@ -77,7 +85,7 @@ export default function ClientDashboard() {
         return api.post(endpoint, { submitter_name: currentEmployeeName });
       }
     },
-    onSuccess: (data, variables) => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["client", id] });
       if (localStorage.getItem("userRole") === "Admin") {
         toast.success("Record removed successfully");
@@ -129,6 +137,25 @@ export default function ClientDashboard() {
     },
   });
 
+  const editClientMutation = useMutation({
+    mutationFn: async (payload: any) => {
+      if (localStorage.getItem("userRole") === "Admin") {
+        return api.put(`/clients/${id}`, payload);
+      }
+      return api.post(`/requests/stage-edit-client/${id}`, {
+        submitter_name: currentEmployeeName || "Staff Member",
+        edit_data: payload,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["client", id] });
+      queryClient.invalidateQueries({ queryKey: ["clients"] });
+      setIsEditClientOpen(false);
+      toast.success(localStorage.getItem("userRole") === "Admin" ? "Client profile updated." : "Update request sent to Admin.");
+    },
+    onError: (error: any) => toast.error(error.response?.data?.error || "Unable to update client profile."),
+  });
+
   const handleTransactionAction = (
     action: "payment" | "interment",
     txn: any,
@@ -142,6 +169,68 @@ export default function ClientDashboard() {
   const handlePrClick = (txn: any) => {
     setSelectedTransactionForPr(txn);
     setIsPrModalOpen(true);
+  };
+
+  useEffect(() => {
+    if (!isEditClientOpen || !client || !provinces.length) return;
+    const province = provinces.find((item: any) => item.code === client.province || item.name === client.province);
+    if (province && selectedProvince !== province.code) {
+      setSelectedProvince(province.code);
+      setEditFormData((previous: any) => ({ ...previous, province: province.code }));
+    }
+  }, [isEditClientOpen, client, provinces, selectedProvince]);
+
+  useEffect(() => {
+    if (!isEditClientOpen || !client || !cities.length) return;
+    const city = cities.find((item: any) => item.code === client.city || item.name === client.city);
+    if (city && selectedCity !== city.code) {
+      setSelectedCity(city.code);
+      setEditFormData((previous: any) => ({ ...previous, city: city.code }));
+    }
+  }, [isEditClientOpen, client, cities, selectedCity]);
+
+  useEffect(() => {
+    if (!isEditClientOpen || !client || !barangays.length) return;
+    const barangay = barangays.find((item: any) => item.code === client.barangay || item.name === client.barangay);
+    if (barangay && selectedBarangay !== barangay.code) {
+      setSelectedBarangay(barangay.code);
+      setEditFormData((previous: any) => ({ ...previous, barangay: barangay.code }));
+    }
+  }, [isEditClientOpen, client, barangays, selectedBarangay]);
+
+  const openEditClient = () => {
+    setEditFormData({
+      client_id: client.client_id,
+      first_name: client.first_name || "",
+      middle_name: client.middle_name || "",
+      no_middle_name: !client.middle_name,
+      last_name: client.last_name || "",
+      contact_number: client.contact_number || "",
+      civil_status: client.civil_status || "",
+      birthdate: client.birthdate || "",
+      province: client.province || "",
+      city: client.city || "",
+      barangay: client.barangay || "",
+      street_address: client.street_address || "",
+      zip_code: client.zip_code || "",
+    });
+    setSelectedProvince(""); setSelectedCity(""); setSelectedBarangay("");
+    setIsEditClientOpen(true);
+  };
+
+  const handleEditClient = (event: React.FormEvent) => {
+    event.preventDefault();
+    const payload = {
+      ...editFormData,
+      first_name: editFormData.first_name,
+      middle_name: editFormData.no_middle_name ? "" : editFormData.middle_name,
+      province: provinces.find((item: any) => item.code === editFormData.province)?.name || editFormData.province,
+      city: cities.find((item: any) => item.code === editFormData.city)?.name || editFormData.city,
+      barangay: barangays.find((item: any) => item.code === editFormData.barangay)?.name || editFormData.barangay,
+      employee_id: currentEmployeeId,
+      edited_by: currentEmployeeName || "Staff Member",
+    };
+    editClientMutation.mutate(payload);
   };
 
   const closeDrawerAndRefresh = () => {
@@ -184,7 +273,7 @@ export default function ClientDashboard() {
         a.payment_date || a.transaction_date || a.date_created || 0,
       );
       const dateB = new Date(
-        a.payment_date || a.transaction_date || a.date_created || 0,
+        b.payment_date || b.transaction_date || b.date_created || 0,
       );
       return dateB.getTime() - dateA.getTime();
     });
@@ -223,7 +312,7 @@ export default function ClientDashboard() {
     );
 
   const fullName = `${client.first_name} ${client.middle_name ? client.middle_name + " " : ""}${client.last_name}`;
-  const fullAddress = `${client.barangay}, ${client.city}, ${client.province}`;
+  const fullAddress = [client.barangay, client.city, client.province].filter(Boolean).join(", ");
 
   const canAddCoPurchaser = client.transactions?.some(
     (txn: any) =>
@@ -240,12 +329,17 @@ export default function ClientDashboard() {
       ),
   );
 
-  const totalPaid =
+  const totalBalance =
     client.transactions?.reduce(
-      (sum: number, txn: any) =>
-        sum + (Number(txn.plot_price) - Number(txn.remaining_balance)),
+      (sum: number, txn: any) => sum + Number(txn.remaining_balance || 0),
       0,
     ) || 0;
+  const nextDueTransaction = [...(client.transactions || [])]
+    .filter((txn: any) => Number(txn.remaining_balance || 0) > 0 && txn.due_date)
+    .sort((a: any, b: any) => new Date(a.due_date).getTime() - new Date(b.due_date).getTime())[0];
+  const nextDueText = nextDueTransaction
+    ? new Date(nextDueTransaction.due_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+    : "Not scheduled";
 
   const handleDelete = (
     type: "co-purchaser" | "contact-person",
@@ -263,7 +357,7 @@ export default function ClientDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-[#faf8f5] p-4 md:p-8">
+    <div className="nhw-page min-h-full space-y-6">
       <Link
         to="/clients"
         className="flex items-center text-gray-500 hover:text-[#4a5a4a] mb-6 transition-colors text-sm font-medium"
@@ -274,15 +368,19 @@ export default function ClientDashboard() {
       {/* Header Section */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-6">
         <div className="flex items-center gap-4">
-          <div className="h-20 w-20 rounded-full bg-[#4a5a4a] flex items-center justify-center text-white text-3xl font-bold shadow-inner">
+          <div className="h-14 w-14 rounded-full bg-[#4A5D4E] flex items-center justify-center text-white text-lg font-bold shadow-inner">
             {client.first_name[0]}
             {client.last_name[0]}
           </div>
           <div>
-            <h1 className="text-3xl font-bold text-[#1e293b] leading-tight">
+            <h1 className="text-[30px] font-serif font-bold text-[#313c34] leading-tight">
               {fullName}
             </h1>
+            <p className="text-xs text-[#718078] mt-1">Client ID {client.client_id}</p>
           </div>
+          <button type="button" onClick={openEditClient} className="inline-flex items-center gap-2 rounded-lg border border-[#DCE4DD] bg-white px-3 py-2 text-xs font-semibold text-[#4A5D4E] hover:bg-[#F5F8F4]">
+            <Pencil className="h-3.5 w-3.5" /> Edit Client
+          </button>
         </div>
 
         <div className="flex flex-wrap gap-3">
@@ -301,15 +399,16 @@ export default function ClientDashboard() {
             })}
           />
           <StatMiniCard
-            label="Total Paid"
-            value={`₱${totalPaid.toLocaleString()}`}
+            label="Balance Due"
+            value={`₱${Math.max(0, totalBalance).toLocaleString()}`}
             isCurrency
+            subValue={`Next due: ${nextDueText}`}
           />
         </div>
       </div>
 
       {/* Info Cards Grid - Adjusted to full width uniformly */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         <InfoCard
           title="Client Profile"
           icon={<User className="h-4 w-4 text-[#4a5a4a]" />}
@@ -317,8 +416,9 @@ export default function ClientDashboard() {
           <div className="space-y-2 text-sm mt-4">
             <DataRow label="Full Name" value={fullName} />
             <DataRow label="Contact Number" value={client.contact_number} />
-            <DataRow label="Civil Status" value={client.civil_status} />
-            <DataRow label="Address" value={fullAddress} />
+            <DataRow label="Civil Status" value={client.civil_status || "Not provided"} />
+            <DataRow label="Birthdate" value={client.birthdate ? new Date(client.birthdate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "Not provided"} />
+            <DataRow label="Address" value={[client.street_address, fullAddress, client.zip_code].filter(Boolean).join(", ")} />
           </div>
         </InfoCard>
 
@@ -330,9 +430,10 @@ export default function ClientDashboard() {
           }
         >
           {!client.co_purchasers || client.co_purchasers.length === 0 ? (
-            <p className="text-xs text-gray-400 mt-4 italic">
-              No co-purchasers listed.
-            </p>
+            <div className="mt-4 flex flex-col items-center gap-2 rounded-lg bg-[#F8FAF7] px-3 py-4 text-center">
+              <p className="text-xs text-gray-500">No co-purchasers added yet.</p>
+              <button type="button" disabled={!canAddCoPurchaser} onClick={() => setActiveDrawer("copurchaser")} className="rounded-md bg-[#4A5D4E] px-3 py-2 text-[10px] font-semibold text-white disabled:opacity-40">Add Co-Purchaser</button>
+            </div>
           ) : (
             <div className="space-y-3 mt-4 max-h-48 overflow-y-auto custom-scrollbar pr-1">
               {client.co_purchasers.map((cp: any) => (
@@ -366,9 +467,10 @@ export default function ClientDashboard() {
           onAdd={canAddContact ? () => setActiveDrawer("contact") : undefined}
         >
           {!client.contact_persons || client.contact_persons.length === 0 ? (
-            <p className="text-xs text-gray-400 mt-4 italic">
-              No contact persons listed.
-            </p>
+            <div className="mt-4 flex flex-col items-center gap-2 rounded-lg bg-[#F8FAF7] px-3 py-4 text-center">
+              <p className="text-xs text-gray-500">No contact persons added yet.</p>
+              <button type="button" disabled={!canAddContact} onClick={() => setActiveDrawer("contact")} className="rounded-md bg-[#4A5D4E] px-3 py-2 text-[10px] font-semibold text-white disabled:opacity-40">Add Contact</button>
+            </div>
           ) : (
             <div className="space-y-3 mt-4 max-h-48 overflow-y-auto custom-scrollbar pr-1">
               {client.contact_persons.map((contact: any) => (
@@ -405,9 +507,10 @@ export default function ClientDashboard() {
           onAdd={() => setActiveDrawer("file")}
         >
           {!client.client_files || client.client_files.length === 0 ? (
-            <p className="text-xs text-gray-400 mt-4 italic">
-              No documents recorded.
-            </p>
+            <div className="mt-4 flex flex-col items-center gap-2 rounded-lg bg-[#F8FAF7] px-3 py-4 text-center">
+              <p className="text-xs text-gray-500">No documents uploaded yet.</p>
+              <button type="button" onClick={() => setActiveDrawer("file")} className="rounded-md bg-[#4A5D4E] px-3 py-2 text-[10px] font-semibold text-white">Upload Document</button>
+            </div>
           ) : (
             <div className="space-y-2 mt-4 max-h-48 overflow-y-auto custom-scrollbar pr-1">
               {client.client_files
@@ -474,6 +577,24 @@ export default function ClientDashboard() {
           setSelectedTransactionForPr(null);
         }}
         transaction={selectedTransactionForPr}
+      />
+
+      <EditClientSheet
+        isOpen={isEditClientOpen}
+        setIsOpen={setIsEditClientOpen}
+        editFormData={editFormData}
+        setEditFormData={setEditFormData}
+        handleEditClient={handleEditClient}
+        provinces={provinces}
+        cities={cities}
+        barangays={barangays}
+        selectedProvince={selectedProvince}
+        setSelectedProvince={setSelectedProvince}
+        selectedCity={selectedCity}
+        setSelectedCity={setSelectedCity}
+        selectedBarangay={selectedBarangay}
+        setSelectedBarangay={setSelectedBarangay}
+        isPending={editClientMutation.isPending}
       />
 
       <ClientDashboardDrawer

@@ -3,12 +3,11 @@ import axios from "axios";
 import { format } from "date-fns";
 import {
   Search,
-  Filter,
+  Download,
   Trash2,
   UserCheck,
   Upload,
   FileText,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   X,
@@ -36,7 +35,6 @@ interface DeletedRecord {
 
 interface Stats {
   totalLogs: number;
-  pendingMaint: number;
   deletedRecords: number;
   activeUsers: number;
 }
@@ -56,7 +54,6 @@ export default function AuditLogs() {
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [stats, setStats] = useState<Stats>({
     totalLogs: 0,
-    pendingMaint: 0,
     deletedRecords: 0,
     activeUsers: 0,
   });
@@ -180,255 +177,129 @@ export default function AuditLogs() {
       fetchDeletedRecords();
       fetchLogsData();
     } catch (err) {
-      alert("Error restoring file asset pipeline structural references.");
+      alert("Could not restore the record. Please try again.");
     }
   };
 
+  const exportCurrentPageCsv = () => {
+    const columns = ["Date", "Actor", "Actor ID", "Action", "Details"];
+    const escapeCsv = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+    const rows = logs.map((log) => [
+      safeFormatDate(log.date_time, "yyyy-MM-dd HH:mm:ss"),
+      log.employee_name,
+      log.employee_id,
+      log.action_type,
+      log.action_description,
+    ]);
+    const csv = [columns, ...rows].map((row) => row.map(escapeCsv).join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `audit-logs-page-${currentPage}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
-    <div className="p-6 bg-[#FAF9F5] min-h-screen text-slate-800 relative overflow-x-hidden">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
+    <div className="nhw-page min-h-full space-y-5 relative overflow-x-hidden">
+      <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-serif text-[#2C3E2B] font-bold">
-            Operations Center
-          </h1>
-          <p className="text-sm text-slate-500">
-            Track system activity, and recover deleted data.
-          </p>
+          <h1 className="text-[30px] leading-9 font-serif font-bold text-[#313c34]">Logs &amp; Audit Trail</h1>
+          <p className="text-sm text-[#66736A] mt-1">Review staff and system changes across client, plot, payment, and account records.</p>
         </div>
-
-        <div className="flex items-center gap-3 mt-4 md:mt-0">
-          <div className="bg-white border border-slate-200 px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 shadow-sm text-slate-600">
-            <span>May 12, 2026 - May 19, 2026</span>
-          </div>
-          <button className="bg-white border border-slate-200 px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 shadow-sm text-slate-600 hover:bg-slate-50">
-            <Filter className="w-4 h-4" /> Filters
-          </button>
-        </div>
-      </div>
-
-      {/* Summary Analytics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Total Logs
-          </p>
-          <p className="text-2xl font-bold text-slate-800 mt-1">
-            {stats.totalLogs.toLocaleString()}
-          </p>
-          <p>
-            <span className="text-xs text-emerald-600 font-medium">
-              +18% vs last 7 days
-            </span>
-          </p>
-        </div>
-        <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm">
-          <p className="text-2xl font-bold text-slate-800 mt-1">
-            {stats.pendingMaint}
-          </p>
-          <span className="text-xs text-rose-600 font-medium">3 overdue</span>
-        </div>
-        <div
-          className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm cursor-pointer hover:bg-slate-50 transition"
-          onClick={() => setIsDrawerOpen(true)}
-        >
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Deleted Records
-          </p>
-          <p className="text-2xl font-bold text-slate-800 mt-1">
-            {stats.deletedRecords}
-          </p>
-          <p>
-            <span className="text-xs text-slate-500 underline font-medium">
-              Recoverable
-            </span>
-          </p>
-        </div>
-        <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Active Users
-          </p>
-          <p className="text-2xl font-bold text-slate-800 mt-1">
-            {stats.activeUsers}
-          </p>
-          <p>
-            <span className="text-xs text-emerald-600 font-medium flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>{" "}
-              Online now
-            </span>
-          </p>
-        </div>
-      </div>
-
-      {/* Navigation Menu Tabs */}
-      <div className="border-b border-slate-200 mb-5 flex gap-6">
-        {["Activity Logs", "Deleted Records", "System Events"].map((tab) => (
+        <div className="flex flex-wrap gap-2">
           <button
-            key={tab}
-            onClick={() => {
-              setActiveTab(tab);
-              setCurrentPage(1);
-            }}
-            className={`pb-3 text-sm font-semibold transition relative ${
-              activeTab === tab
-                ? "text-[#2C3E2B] font-bold"
-                : "text-slate-400 hover:text-slate-600"
-            }`}
+            onClick={() => setIsDrawerOpen(true)}
+            className="h-10 px-4 rounded-xl border border-[#DCE4DD] bg-white text-[#4A5D4E] text-xs font-semibold hover:bg-[#F5F8F5] transition"
           >
-            {tab}
-            {activeTab === tab && (
-              <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#2C3E2B]" />
-            )}
+            <Trash2 className="inline-block w-3.5 h-3.5 mr-2" />Deleted Records ({stats.deletedRecords})
           </button>
-        ))}
+          <button
+            onClick={exportCurrentPageCsv}
+            disabled={logs.length === 0}
+            className="h-10 px-4 rounded-xl bg-[#4A5D4E] text-white text-xs font-semibold hover:bg-[#3B4B3E] disabled:opacity-40 transition"
+          >
+            <Download className="inline-block w-3.5 h-3.5 mr-2" />Export CSV
+          </button>
+        </div>
       </div>
 
-      {/* Interactive Utility */}
-      <div className="bg-white p-4 rounded-t-xl border-x border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+      <div className="flex flex-col xl:flex-row gap-3 items-stretch xl:items-center">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="w-4 h-4 text-[#98A39B] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Search by keyword, ID, or description..."
+            placeholder="Search actor, target, or action..."
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="w-full text-sm pl-9 pr-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-slate-400 bg-slate-50"
+            onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
+            className="w-full h-10 text-xs pl-9 pr-4 border border-[#EAEFEA] rounded-xl focus:outline-none focus:border-[#8A9B8E] bg-white"
           />
         </div>
-
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-          <div className="relative">
-            <select
-              value={actionType}
-              onChange={(e) => {
-                setActionType(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="appearance-none bg-white border border-slate-200 text-sm pl-3 pr-8 py-2 rounded-lg font-medium text-slate-600 focus:outline-none cursor-pointer"
-            >
-              <option value="All Actions">All Actions</option>
-              <option value="EMPLOYEE LOGIN">Employee Login</option>
-              <option value="EMPLOYEE LOGOUT">Employee Logout</option>
-              <option value="DELETE FILE">Delete File</option>
-              <option value="SOFT-DELETED CLIENT">Soft-Deleted Client</option>
-              <option value="REMOVE CO-PURCHASER">Remove Co-Purchaser</option>
-              <option value="REMOVE CONTACT PERSON">
-                Remove Contact Person
-              </option>
-            </select>
-            <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
+        <select
+          value={actionType}
+          onChange={(e) => { setActionType(e.target.value); setCurrentPage(1); }}
+          className="h-10 min-w-[150px] px-3 border border-[#EAEFEA] rounded-xl text-xs text-[#526157] bg-white"
+        >
+          <option>All Actions</option>
+          <option value="CLIENT_REGISTERED">Client Registered</option>
+          <option value="PAYMENT_RECORDED">Payment Recorded</option>
+          <option value="PLOT_STATUS_UPDATED">Plot Status Updated</option>
+          <option value="CLIENT_UPDATED">Client Updated</option>
+        </select>
+        <select
+          value={activeTab}
+          onChange={(e) => { setActiveTab(e.target.value); setCurrentPage(1); }}
+          className="h-10 min-w-[150px] px-3 border border-[#EAEFEA] rounded-xl text-xs text-[#526157] bg-white"
+        >
+          <option>Activity Logs</option>
+          <option>System Events</option>
+        </select>
+        <div className="text-[10px] text-[#829087] font-medium whitespace-nowrap xl:ml-auto">
+          {totalLogsCount.toLocaleString()} activity records
         </div>
       </div>
 
-      {/* Main Timeline*/}
-      <div className="bg-white rounded-b-xl border-x border-b border-slate-200 overflow-hidden shadow-sm">
-        {loading ? (
-          <div className="p-12 text-center text-sm font-medium text-slate-400">
-            Loading operational events...
-          </div>
-        ) : logs.length === 0 ? (
-          <div className="p-12 text-center text-sm font-medium text-slate-400">
-            No events matched your current search parameters.
-          </div>
-        ) : (
-          <div className="divide-y divide-slate-100">
-            {logs.map((log) => {
-              const styles = getActionStyles(log.action_type);
-              return (
-                <div
-                  key={log.audit_id}
-                  className="p-4 flex items-start justify-between hover:bg-slate-50/70 transition group relative"
-                >
-                  <div className="flex items-start gap-4">
-                    {/* Timestamp */}
-                    <div className="w-28 flex-shrink-0 text-xs text-slate-400 font-medium pt-1">
-                      <div>{safeFormatDate(log.date_time, "MMM dd, yyyy")}</div>
-                      <div>{safeFormatDate(log.date_time, "hh:mm a")}</div>
-                    </div>
-
-                    <div className="relative flex flex-col items-center">
-                      <div
-                        className={`w-8 h-8 rounded-full ${styles.dotBg} flex items-center justify-center shadow-sm z-10`}
-                      >
-                        {styles.icon}
-                      </div>
-                      <div className="absolute top-8 bottom-[-20px] w-[2px] bg-slate-100 group-last:hidden" />
-                    </div>
-
-                    {/* Action Labels */}
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`text-[10px] font-bold tracking-wider px-2 py-0.5 rounded border uppercase ${styles.bg}`}
-                        >
-                          {log.action_type
-                            ? log.action_type.replace(/_/g, " ")
-                            : "UNKNOWN"}
-                        </span>
-                      </div>
-                      <p className="text-sm text-slate-600 max-w-2xl">
-                        {log.action_description}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-4">
-                    <span className="text-xs font-bold text-slate-400 bg-slate-100 px-2 py-1 rounded border border-slate-200">
-                      {log.employee_id || "EMP-4001"}
-                    </span>
-                    <ChevronDown className="w-4 h-4 text-slate-300 group-hover:text-slate-500 cursor-pointer transition" />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Dynamic Selector Pagination */}
-        <div className="border-t border-slate-200 p-4 flex items-center justify-between text-sm font-medium text-slate-500">
-          <div>
-            Showing{" "}
-            <span className="text-slate-800">{(currentPage - 1) * 10 + 1}</span>{" "}
-            to{" "}
-            <span className="text-slate-800">
-              {Math.min(currentPage * 10, totalLogsCount)}
-            </span>{" "}
-            of <span className="text-slate-800">{totalLogsCount}</span> logs
-          </div>
-          <div className="flex items-center gap-1">
-            <button
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage((prev) => prev - 1)}
-              className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map(
-              (pageNum) => (
-                <button
-                  key={pageNum}
-                  onClick={() => setCurrentPage(pageNum)}
-                  className={`px-3 py-1.5 rounded-lg border text-xs font-bold ${
-                    currentPage === pageNum
-                      ? "bg-[#2C3E2B] text-white border-[#2C3E2B]"
-                      : "bg-white border-slate-200 hover:bg-slate-50 text-slate-600"
-                  }`}
-                >
-                  {pageNum}
-                </button>
-              ),
-            )}
-            <button
-              disabled={currentPage === totalPages}
-              onClick={() => setCurrentPage((prev) => prev + 1)}
-              className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
+      <div className="bg-white border border-[#EAEFEA] rounded-2xl overflow-hidden shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left whitespace-nowrap">
+            <thead className="bg-[#F3F5F2] border-b border-[#EAEFEA]">
+              <tr>
+                { ["Date", "Actor / Role", "Action", "Target / Details", "Amount", "Result"].map((heading) => (
+                  <th key={heading} className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#65736A]">{heading}</th>
+                )) }
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EEF1ED]">
+              {loading ? (
+                <tr><td colSpan={6} className="py-12 text-center text-sm text-[#87938A]">Loading activity records…</td></tr>
+              ) : logs.length === 0 ? (
+                <tr><td colSpan={6} className="py-12 text-center text-sm text-[#87938A]">No activity records matched your filters.</td></tr>
+              ) : logs.map((log) => {
+                const actionStyle = getActionStyles(log.action_type);
+                return (
+                  <tr key={log.audit_id} className="hover:bg-[#FAFBF9] transition-colors">
+                    <td className="px-4 py-4 text-xs text-[#526157]">{safeFormatDate(log.date_time, "MM/dd/yyyy")}</td>
+                    <td className="px-4 py-4">
+                      <p className="text-xs font-semibold text-[#313C34]">{log.employee_name || "System"}</p>
+                      <p className="text-[10px] text-[#8A958D] mt-0.5">{log.employee_id || "System"}</p>
+                    </td>
+                    <td className="px-4 py-4"><span className={`inline-flex px-2 py-1 rounded-md text-[9px] font-bold uppercase tracking-wide border ${actionStyle.bg}`}>{log.action_type?.replace(/_/g, " ") || "Activity"}</span></td>
+                    <td className="px-4 py-4 text-xs text-[#526157] max-w-[420px] whitespace-normal">{log.action_description}</td>
+                    <td className="px-4 py-4 text-xs text-[#87938A]">—</td>
+                    <td className="px-4 py-4"><span className="text-[10px] font-semibold text-[#4A6A53]">Logged</span></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div className="border-t border-[#EAEFEA] p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#7B877F]">
+          <div>Showing <span className="font-semibold text-[#46544A]">{totalLogsCount === 0 ? 0 : (currentPage - 1) * 10 + 1}–{Math.min(currentPage * 10, totalLogsCount)}</span> of <span className="font-semibold text-[#46544A]">{totalLogsCount}</span> activity records</div>
+          <div className="flex items-center gap-2">
+            <button disabled={currentPage === 1} onClick={() => setCurrentPage((page) => page - 1)} className="p-2 rounded-lg border border-[#EAEFEA] hover:bg-[#F7F9F6] disabled:opacity-40"><ChevronLeft className="w-4 h-4" /></button>
+            <span className="px-2 font-semibold text-[#46544A]">Page {currentPage} of {totalPages}</span>
+            <button disabled={currentPage === totalPages} onClick={() => setCurrentPage((page) => page + 1)} className="p-2 rounded-lg border border-[#EAEFEA] hover:bg-[#F7F9F6] disabled:opacity-40"><ChevronRight className="w-4 h-4" /></button>
           </div>
         </div>
       </div>

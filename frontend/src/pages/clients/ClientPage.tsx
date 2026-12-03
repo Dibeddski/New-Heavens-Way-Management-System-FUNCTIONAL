@@ -33,7 +33,7 @@ import { cn } from "@/lib/utils";
 import { useAddress } from "../../hooks/useAddress";
 
 // Form Components
-import AddClientSheet from "../../components/forms/AddClientSheet";
+import MegaForm from "@/components/forms/MegaForm";
 import EditClientSheet from "../../components/forms/EditClientSheet";
 
 type Client = {
@@ -47,6 +47,7 @@ type Client = {
   province: string;
   city: string;
   barangay: string;
+  registration_status?: "Complete" | "Incomplete";
 };
 
 const API_BASE_URL =
@@ -69,6 +70,7 @@ function ClientPage() {
 
   // Sheet
   const [isOpen, setIsOpen] = useState(false);
+  const [resumeClientId, setResumeClientId] = useState<string | null>(null);
   const [isEditOpen, setIsEditOpen] = useState(false);
 
   // Search and filter
@@ -89,19 +91,6 @@ function ClientPage() {
     selectedBarangay,
   );
 
-  // Add form
-  const [formData, setFormData] = useState({
-    first_name: "",
-    last_name: "",
-    middle_name: "",
-    birthdate: new Date(),
-    civil_status: "",
-    contact_number: "",
-    province: "",
-    city: "",
-    barangay: "",
-    prepared_by: "",
-  });
 
   // Edit form
   const [editFormData, setEditFormData] = useState({
@@ -115,6 +104,9 @@ function ClientPage() {
     province: "",
     city: "",
     barangay: "",
+    street_address: "",
+    zip_code: "",
+    no_middle_name: false,
   });
 
   // Fetch clients from the backend
@@ -138,64 +130,6 @@ function ClientPage() {
     },
   });
 
-  // Add client mutation
-  const addClientMutation = useMutation({
-    mutationFn: async (newClient: typeof formData) => {
-      const currentYear = new Date().getFullYear().toString().slice(-2);
-      const randomNumbers = Math.floor(10000 + Math.random() * 90000);
-      const generatedClientId = `${currentYear}-${randomNumbers}`;
-      const selectedProvName =
-        provinces?.find((p: { code: string }) => p.code === selectedProvince)
-          ?.name || "";
-      const selectedCityName =
-        cities?.find((c: { code: string }) => c.code === selectedCity)?.name ||
-        "";
-      const selectedBrgyName =
-        barangays?.find((b: { code: string }) => b.code === selectedBarangay)
-          ?.name || "";
-
-      return await api.post(`${API_BASE_URL}/clients`, {
-        client_id: generatedClientId,
-        ...newClient,
-        province: selectedProvName,
-        city: selectedCityName,
-        barangay: selectedBrgyName,
-        created_at: new Date().toISOString(),
-
-        employee_id: employeeId,
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["clients"] });
-
-      setIsOpen(false);
-      setFormData({
-        first_name: "",
-        last_name: "",
-        middle_name: "",
-        birthdate: new Date(),
-        civil_status: "",
-        contact_number: "",
-        province: "",
-        city: "",
-        barangay: "",
-        prepared_by: employeeId,
-      });
-      setSelectedProvince("");
-      setSelectedCity("");
-      setSelectedBarangay("");
-
-      toast.success("Client Added", {
-        description: "The new client has been successfully registered.",
-      });
-    },
-    onError: (error) => {
-      console.error("Error saving client:", error);
-      toast.error("Error", {
-        description: "Failed to add client. Please try again.",
-      });
-    },
-  });
 
   // Edit client mutation
   const editClientMutation = useMutation({
@@ -261,14 +195,21 @@ function ClientPage() {
     },
   });
 
-  const handleAddClient = (e: React.FormEvent) => {
-    e.preventDefault();
-    addClientMutation.mutate(formData);
-  };
 
   const handleEditClient = (e: React.FormEvent) => {
     e.preventDefault();
-    editClientMutation.mutate(editFormData);
+    editClientMutation.mutate({
+      clientId: editFormData.client_id,
+      formData: {
+        ...editFormData,
+        employee_id: employeeId,
+        edited_by: submitterName,
+        province: provinces?.find((item: any) => item.code === editFormData.province)?.name || editFormData.province,
+        city: cities?.find((item: any) => item.code === editFormData.city)?.name || editFormData.city,
+        barangay: barangays?.find((item: any) => item.code === editFormData.barangay)?.name || editFormData.barangay,
+        middle_name: editFormData.no_middle_name ? "" : editFormData.middle_name,
+      },
+    });
   };
 
   useEffect(() => {
@@ -314,12 +255,11 @@ function ClientPage() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#faf8f5] font-sans">
-      <main className="flex-1 overflow-y-auto p-10">
+    <div className="nhw-page min-h-full space-y-6">
         {/* Header section */}
-        <div className="flex items-start justify-between mb-8">
+        <div className="flex items-start justify-between">
           <div>
-            <h2 className="text-3xl font-bold text-[#1e293b] mb-1">Clients</h2>
+            <h2 className="text-[30px] leading-9 font-serif font-bold text-[#313c34] mb-1">Clients</h2>
             <p className="text-gray-500 text-sm">
               Manage and view all registered cemetery clients.
             </p>
@@ -327,19 +267,19 @@ function ClientPage() {
         </div>
 
         {/* Toolbar */}
-        <div className="flex items-center gap-4 mb-6">
+        <div className="flex flex-col lg:flex-row lg:items-center gap-3">
           <div className="relative flex-1 max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
             <Input
               placeholder="Search clients..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-9 bg-white border-gray-200 h-10 shadow-sm rounded-md"
+              className="pl-9 bg-white border-[#EAEFEA] h-11 shadow-sm rounded-xl"
             />
           </div>
 
           <select
-            className="h-10 px-3 py-2 bg-white border border-gray-200 rounded-md text-sm shadow-sm outline-none text-gray-700 min-w-[140px]"
+            className="h-11 px-4 py-2 bg-white border border-[#EAEFEA] rounded-xl text-sm shadow-sm outline-none text-[#4B5B50] min-w-[160px]"
             value={filterCivilStatus}
             onChange={(e) => setFilterCivilStatus(e.target.value)}
           >
@@ -351,32 +291,38 @@ function ClientPage() {
 
           {/* Add client button */}
           <Button
-            onClick={() => setIsOpen(true)}
-            className="bg-[#4a5a4a] hover:bg-[#3a4a3f] text-white shadow-sm h-10"
+            onClick={() => {
+              setResumeClientId(null);
+              setIsOpen(true);
+            }}
+            className="bg-[#4A5D4E] hover:bg-[#3B4B3E] text-white shadow-sm h-11 rounded-xl px-5"
           >
-            <Plus className="mr-2 h-4 w-4" /> Add Client
+            <Plus className="mr-2 h-4 w-4" /> Register Client
           </Button>
         </div>
 
         {/* Client table */}
-        <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden flex flex-col">
+        <div className="bg-white rounded-2xl border border-[#EAEFEA] shadow-sm overflow-hidden flex flex-col">
           <div className="overflow-auto max-h-[60vh]">
             <Table>
-              <TableHeader className="bg-[#f5f0e6] sticky top-0 z-10 shadow-sm">
+              <TableHeader className="bg-[#F3F5F2] sticky top-0 z-10 shadow-sm">
                 <TableRow className="hover:bg-transparent border-b-gray-200">
-                  <TableHead className="font-semibold text-gray-800 py-4 pl-6">
+                  <TableHead className="font-bold text-[#59675E] text-[10px] uppercase tracking-wider py-4 pl-6">
                     Client ID
                   </TableHead>
-                  <TableHead className="font-semibold text-gray-800 py-4">
+                  <TableHead className="font-bold text-[#59675E] text-[10px] uppercase tracking-wider py-4">
                     Name
                   </TableHead>
-                  <TableHead className="font-semibold text-gray-800 py-4">
+                  <TableHead className="font-bold text-[#59675E] text-[10px] uppercase tracking-wider py-4">
                     Contact
                   </TableHead>
-                  <TableHead className="font-semibold text-gray-800 py-4">
+                  <TableHead className="font-bold text-[#59675E] text-[10px] uppercase tracking-wider py-4">
                     Civil Status
                   </TableHead>
-                  <TableHead className="font-semibold text-gray-800 py-4 text-center pr-6 w-24">
+                  <TableHead className="font-bold text-[#59675E] text-[10px] uppercase tracking-wider py-4">
+                    Registration
+                  </TableHead>
+                  <TableHead className="font-bold text-[#59675E] text-[10px] uppercase tracking-wider py-4 text-center pr-6 w-24">
                     Actions
                   </TableHead>
                 </TableRow>
@@ -385,7 +331,7 @@ function ClientPage() {
                 {paginatedClients.length === 0 ? (
                   <TableRow>
                     <TableCell
-                      colSpan={5}
+                      colSpan={6}
                       className="h-32 text-center text-gray-500"
                     >
                       No clients found matching your search.
@@ -399,17 +345,17 @@ function ClientPage() {
                     return (
                       <TableRow
                         key={client.client_id}
-                        className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
+                        className="border-b border-[#EEF1ED] hover:bg-[#F8FAF7] transition-colors"
                       >
-                        <TableCell className="py-4 pl-6 text-gray-600 font-medium">
+                        <TableCell className="py-4 pl-6 text-[#526157] font-semibold text-xs">
                           {client.client_id}
                         </TableCell>
 
-                        <TableCell className="py-4 text-gray-800">
+                        <TableCell className="py-4 text-[#303B33] font-semibold text-sm">
                           {fullName}
                         </TableCell>
 
-                        <TableCell className="py-4 text-gray-600">
+                        <TableCell className="py-4 text-[#6B7280] text-xs">
                           {client.contact_number}
                         </TableCell>
                         <TableCell className="py-4">
@@ -428,7 +374,33 @@ function ClientPage() {
                             {client.civil_status}
                           </Badge>
                         </TableCell>
+                        <TableCell className="py-4">
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              "rounded border-none px-2.5 py-1 text-[10px] font-semibold",
+                              client.registration_status === "Complete"
+                                ? "bg-[#E7F0E6] text-[#436449]"
+                                : "bg-[#FFF2D9] text-[#8A6221]",
+                            )}
+                          >
+                            {client.registration_status || "Incomplete"}
+                          </Badge>
+                        </TableCell>
                         <TableCell className="py-4 pr-6 text-center">
+                          {client.registration_status === "Incomplete" ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              className="h-8 px-2 text-xs font-semibold text-[#4A5D4E] hover:bg-[#F1F5EF]"
+                              onClick={() => {
+                                setResumeClientId(client.client_id);
+                                setIsOpen(true);
+                              }}
+                            >
+                              Resume
+                            </Button>
+                          ) : (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button
@@ -466,6 +438,9 @@ function ClientPage() {
                                     province: client.province,
                                     city: client.city,
                                     barangay: client.barangay,
+                                    street_address: (client as any).street_address || "",
+                                    zip_code: (client as any).zip_code || "",
+                                    no_middle_name: !client.middle_name,
                                   });
 
                                   setSelectedProvince(client.province);
@@ -498,6 +473,7 @@ function ClientPage() {
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
+                          )}
                         </TableCell>
                       </TableRow>
                     );
@@ -541,26 +517,15 @@ function ClientPage() {
             </Button>
           </div>
         </div>
-      </main>
-
       {/* Extracted sheets */}
-      <AddClientSheet
+      <MegaForm
+        key={resumeClientId || "register-client"}
         isOpen={isOpen}
-        setIsOpen={setIsOpen}
-        formData={formData}
-        setFormData={setFormData}
-        handleAddClient={handleAddClient}
-        provinces={provinces}
-        cities={cities}
-        barangays={barangays}
-        selectedProvince={selectedProvince}
-        setSelectedProvince={setSelectedProvince}
-        selectedCity={selectedCity}
-        setSelectedCity={setSelectedCity}
-        selectedBarangay={selectedBarangay}
-        setSelectedBarangay={setSelectedBarangay}
-        isPending={addClientMutation.isPending}
-        employees={employees}
+        setIsOpen={(open) => {
+          setIsOpen(open);
+          if (!open) setResumeClientId(null);
+        }}
+        initialClientId={resumeClientId || undefined}
       />
 
       <EditClientSheet

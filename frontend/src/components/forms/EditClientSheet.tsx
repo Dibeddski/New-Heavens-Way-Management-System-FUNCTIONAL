@@ -57,7 +57,7 @@ export default function EditClientSheet({
 
     if (!val.trim()) {
       setErrors((prev) => ({ ...prev, [field]: "This field is required." }));
-    } else if (!/^[a-zA-Z\sñÑ\-]*$/.test(val)) {
+    } else if (!/^[a-zA-Z\sñÑ-]*$/.test(val)) {
       setErrors((prev) => ({
         ...prev,
         [field]: "Letters only. No numbers or special characters.",
@@ -97,7 +97,7 @@ export default function EditClientSheet({
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
 
-    const nameRegex = /^[a-zA-Z\sñÑ\-]+$/;
+    const nameRegex = /^[a-zA-Z\sñÑ-]+$/;
     const phoneRegex = /^\+639\d{9}$/;
 
     // Validate Names (All strictly required)
@@ -105,8 +105,11 @@ export default function EditClientSheet({
       newErrors.first_name = "Valid first name is required.";
     if (!nameRegex.test(editFormData.last_name || ""))
       newErrors.last_name = "Valid last name is required.";
-    if (!nameRegex.test(editFormData.middle_name || ""))
-      newErrors.middle_name = "Valid middle name is required.";
+    if (
+      !editFormData.no_middle_name &&
+      editFormData.middle_name &&
+      !nameRegex.test(editFormData.middle_name)
+    ) newErrors.middle_name = "Use letters only for the middle name.";
 
     // Validate Personal Info
     if (!editFormData.birthdate) newErrors.birthdate = "Birthdate is required.";
@@ -122,6 +125,8 @@ export default function EditClientSheet({
     if (!editFormData.province) newErrors.province = "Province is required.";
     if (!editFormData.city) newErrors.city = "City is required.";
     if (!editFormData.barangay) newErrors.barangay = "Barangay is required.";
+    if (!editFormData.street_address?.trim()) newErrors.street_address = "Street / house number is required.";
+    if (!editFormData.zip_code?.trim()) newErrors.zip_code = "ZIP code is required.";
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -201,27 +206,25 @@ export default function EditClientSheet({
             </div>
 
             <div className="space-y-2 col-span-2">
-              <Label
-                htmlFor="edit_middle_name"
-                className={errors.middle_name ? "text-red-500" : ""}
-              >
-                Middle Name <span className="text-red-500">*</span>
+              <Label htmlFor="edit_middle_name" className={errors.middle_name ? "text-red-500" : ""}>
+                Middle Name <span className="text-xs font-normal text-gray-400">(optional)</span>
               </Label>
               <Input
                 id="edit_middle_name"
-                value={editFormData.middle_name || ""}
+                value={editFormData.no_middle_name ? "" : editFormData.middle_name || ""}
+                disabled={Boolean(editFormData.no_middle_name)}
                 onChange={(e) => handleNameChange(e, "middle_name")}
-                className={
-                  errors.middle_name
-                    ? "border-red-500 bg-red-50 focus-visible:ring-red-500"
-                    : "bg-white"
-                }
+                className={errors.middle_name ? "border-red-500 bg-red-50 focus-visible:ring-red-500" : "bg-white"}
               />
-              {errors.middle_name && (
-                <p className="text-[10px] text-red-500 font-medium">
-                  {errors.middle_name}
-                </p>
-              )}
+              <label className="inline-flex items-center gap-2 text-xs text-[#526157]">
+                <input type="checkbox" checked={Boolean(editFormData.no_middle_name)} onChange={(e) => {
+                  const checked = e.target.checked;
+                  setEditFormData({ ...editFormData, no_middle_name: checked, middle_name: checked ? "" : editFormData.middle_name || "" });
+                  setErrors((prev) => ({ ...prev, middle_name: "" }));
+                }} className="rounded border-gray-300 text-[#4A5D4E] focus:ring-[#4A5D4E]" />
+                No middle name
+              </label>
+              {errors.middle_name && <p className="text-[10px] text-red-500 font-medium">{errors.middle_name}</p>}
             </div>
           </div>
 
@@ -260,6 +263,7 @@ export default function EditClientSheet({
                     : "bg-white"
                 }
               />
+              <p className="text-[10px] text-gray-400">Select the year first, then month and day.</p>
               {errors.birthdate && (
                 <p className="text-[10px] text-red-500 font-medium">
                   {errors.birthdate}
@@ -467,6 +471,25 @@ export default function EditClientSheet({
                   </p>
                 )}
               </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-4">
+            <div className="col-span-2 space-y-2">
+              <Label htmlFor="edit_street_address">Street / House Number <span className="text-red-500">*</span></Label>
+              <Input id="edit_street_address" placeholder="House no., street, subdivision" value={editFormData.street_address || ""} onChange={(e) => {
+                setEditFormData({ ...editFormData, street_address: e.target.value });
+                setErrors((prev) => ({ ...prev, street_address: "" }));
+              }} className={errors.street_address ? "border-red-500 bg-red-50" : "bg-white"} />
+              {errors.street_address && <p className="text-[10px] text-red-500">{errors.street_address}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit_zip_code">ZIP Code <span className="text-red-500">*</span></Label>
+              <Input id="edit_zip_code" inputMode="numeric" placeholder="e.g. 4100" value={editFormData.zip_code || ""} onChange={(e) => {
+                setEditFormData({ ...editFormData, zip_code: e.target.value.replace(/\D/g, "").slice(0, 10) });
+                setErrors((prev) => ({ ...prev, zip_code: "" }));
+              }} className={errors.zip_code ? "border-red-500 bg-red-50" : "bg-white"} />
+              {errors.zip_code && <p className="text-[10px] text-red-500">{errors.zip_code}</p>}
             </div>
           </div>
 

@@ -101,7 +101,6 @@ export default function PlotMap() {
   const [selectedPlot, setSelectedPlot] = useState<Plot | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterType, setFilterType] = useState("All Types");
-  const [filterSection, setFilterSection] = useState("All Sections");
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
   // fetching plots details for map display
@@ -109,7 +108,6 @@ export default function PlotMap() {
     data: plots = [],
     isLoading,
     isError,
-    error,
   } = useQuery<Plot[]>({
     queryKey: ["plots"],
     queryFn: async () => {
@@ -182,7 +180,7 @@ export default function PlotMap() {
       case "Reserved":
         return "bg-[#fde9cc] border-[#f9d5a7]";
       default:
-        return "bg-white border-gray-200";
+        return "bg-[#F7F8F6] border-dashed border-[#AEB8AF] text-[#69756C]";
     }
   };
 
@@ -200,7 +198,7 @@ export default function PlotMap() {
         <div className="h-[1px] flex-1 bg-gray-200 border-dashed border-t"></div>
       </div>
 
-      <div className="grid grid-cols-12 gap-6 w-fit bg-white/50 p-3 rounded-[10px] border border-gray-100 shadow-sm">
+      <div className="grid grid-cols-12 gap-1 w-fit bg-white/60 p-2 rounded-[10px] border border-[#E4E9E2]">
         {/* Generate plot buttons based on total lots, applying filters and search criteria */}
         {Array.from({ length: totalLots }).map((_, i) => {
           const num = (i + 1).toString().padStart(2, "0");
@@ -216,11 +214,6 @@ export default function PlotMap() {
 
           const matchesType =
             filterType === "All Types" || data?.plot_type === filterType;
-          const matchesSection =
-            filterSection === "All Sections" ||
-            (filterSection === "Left Side" && i < totalLots / 2) ||
-            (filterSection === "Right Side" && i >= totalLots / 2);
-
           const matchesSearch =
             !normalizedSearch ||
             displayId.toLowerCase().includes(normalizedSearch) ||
@@ -229,7 +222,7 @@ export default function PlotMap() {
               interment.deceased_name.toLowerCase().includes(normalizedSearch),
             );
 
-          const isDimmed = !matchesType || !matchesSearch || !matchesSection;
+          const isDimmed = !matchesType || !matchesSearch;
 
           // FIX: Safely check if this specific plot is selected
           const isSelected =
@@ -241,14 +234,23 @@ export default function PlotMap() {
                 <TooltipTrigger asChild>
                   <button
                     onClick={() => data && setSelectedPlot(data)}
-                    className={`h-8 w-8 rounded-md border text-[9px] font-bold transition-all flex flex-col items-center justify-center relative
-                    ${data ? getStatusColor(data.status) : "bg-gray-50 border-gray-100 text-gray-300 cursor-not-allowed"}
+                    className={`h-11 w-11 rounded-md border text-[10px] font-bold transition-all flex flex-col items-center justify-center relative
+                    ${data ? getStatusColor(data.status) : "bg-[#F7F8F6] border-dashed border-[#AEB8AF] text-[#69756C] cursor-not-allowed"}
                     ${isDimmed ? "opacity-20 grayscale-[0.5] scale-95" : "opacity-100 scale-100 hover:scale-105"}
                     ${isSelected ? "ring-2 ring-[#3d4a3d] ring-offset-2 z-10" : ""}`}
                     disabled={!data}
                   >
                     <span>{num}</span>
-                    {data && (
+                    <span
+                      aria-hidden="true"
+                      className="text-[9px] leading-none font-black"
+                      title={data?.status || "Not in inventory"}
+                    >
+                      {data?.status === "Available" ? "✓" :
+                       data?.status === "Occupied" ? "●" :
+                       data?.status === "Reserved" ? "◆" : "—"}
+                    </span>
+                    {data && getTypeAbbr(data.plot_type) && (
                       <span className="absolute top-0 right-0.5 text-[6px] opacity-40 font-black">
                         {getTypeAbbr(data.plot_type)}
                       </span>
@@ -300,31 +302,49 @@ export default function PlotMap() {
 
   if (isLoading) {
     return (
-      <div className="h-screen flex items-center justify-center text-sm font-semibold text-[#3d4a3d]">
-        <div className="animate-pulse flex flex-col items-center">
-          <MapIcon size={32} className="mb-2 opacity-50" />
-          Loading Cemetery Map...
-        </div>
+      <div className="min-h-screen flex items-center justify-center bg-[#FDFCF8] p-6">
+        <section className="w-full max-w-2xl rounded-2xl border border-[#EAEFEA] bg-white p-6 shadow-sm" aria-live="polite">
+          <h2 className="text-sm font-bold text-[#3d4a3d]">Loading plot availability...</h2>
+          <p className="mt-1 text-xs text-gray-500">Loading... Please wait while plot records are retrieved.</p>
+          <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2 animate-pulse">
+            <div className="h-16 rounded-lg bg-[#EEF1EA]" />
+            <div className="h-16 rounded-lg bg-[#EEF1EA]" />
+            <div className="h-16 rounded-lg bg-[#EEF1EA]" />
+          </div>
+        </section>
       </div>
     );
   }
 
   if (isError) {
     return (
-      <div className="h-screen flex items-center justify-center text-red-500 font-semibold bg-[#fcfbf7]">
-        {(error as Error).message}
+      <div className="h-screen flex items-center justify-center bg-[#fcfbf7] p-6">
+        <div className="max-w-md rounded-2xl border border-red-100 bg-white p-6 text-center shadow-sm">
+          <Info className="mx-auto mb-3 h-8 w-8 text-red-500" />
+          <h2 className="font-bold text-[#313c34]">Network connection lost</h2>
+          <p className="mt-2 text-sm text-gray-500">We could not load plot availability. Check your connection and retry.</p>
+          <button
+            type="button"
+            onClick={() => queryClient.invalidateQueries({ queryKey: ["plots"] })}
+            className="mt-4 rounded-lg bg-[#4A5D4E] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#3b4b3e]"
+          >Retry</button>
+        </div>
       </div>
     );
   }
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="flex h-full min-h-[calc(100vh-4rem)] -m-4 md:-m-8 bg-[#f7f6f0] font-sans text-[#1a1c1a] overflow-hidden rounded-xl border border-gray-200">
+      <div className="flex flex-col lg:flex-row h-[calc(100vh-6rem)] min-h-[720px] bg-[#FDFCF8] font-sans text-[#313C34] overflow-hidden rounded-2xl border border-[#EAEFEA] shadow-sm">
         {/* Main Map Content */}
         <main className="flex-1 flex flex-col overflow-hidden relative">
-          <header className="px-6 py-4 flex justify-between items-center bg-white border-b border-gray-100 shadow-sm z-20">
-            <div className="flex items-center gap-6">
-              <div className="relative group hidden md:block ml-4">
+          <header className="px-6 py-5 flex flex-col xl:flex-row xl:justify-between xl:items-end gap-4 bg-white border-b border-[#EAEFEA] z-20">
+            <div className="flex flex-col gap-3 min-w-0">
+              <div>
+                <h1 className="text-[25px] leading-8 font-serif font-bold text-[#313C34]">Plot Inventory</h1>
+                <p className="text-xs text-[#6B756E] mt-0.5">Browse availability by block. Select a lot to view its details.</p>
+              </div>
+              <div className="relative group">
                 <Search
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-300 group-focus-within:text-[#3d4a3d] transition-colors"
                   size={14}
@@ -332,27 +352,18 @@ export default function PlotMap() {
                 <input
                   type="text"
                   placeholder="Search deceased, owner, or ID..."
-                  className="pl-9 pr-4 py-2 bg-[#f7f6f0] border-transparent border focus:border-[#b5c2a9] focus:bg-white rounded-[7px] text-xs outline-none w-72 transition-all shadow-inner"
+                  className="pl-9 pr-4 py-2.5 bg-white border border-[#EAEFEA] focus:border-[#8A9B8E] rounded-xl text-xs outline-none w-full sm:w-72 transition-all"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
               </div>
             </div>
 
-            <div className="flex gap-2 scale-90 origin-right">
-              <select
-                value={filterSection}
-                onChange={(e) => setFilterSection(e.target.value)}
-                className="bg-[#f7f6f0] hover:bg-gray-100 border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-semibold outline-none cursor-pointer transition-colors"
-              >
-                <option>All Sections</option>
-                <option>Right Side</option>
-                <option>Left Side</option>
-              </select>
+            <div className="flex flex-wrap gap-2 items-center">
               <select
                 value={filterType}
                 onChange={(e) => setFilterType(e.target.value)}
-                className="bg-[#f7f6f0] hover:bg-gray-100 border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-semibold outline-none cursor-pointer transition-colors"
+                className="bg-white hover:bg-[#F8FAF7] border border-[#EAEFEA] rounded-xl px-4 py-2.5 text-xs font-semibold outline-none cursor-pointer transition-colors"
               >
                 <option>All Types</option>
                 <option>Lawn Type</option>
@@ -362,12 +373,18 @@ export default function PlotMap() {
                 <option>Mini Mausoleum</option>
               </select>
             </div>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] font-medium text-[#526157] xl:ml-auto">
+              <span className="flex items-center gap-2"><span className="inline-flex h-5 w-5 items-center justify-center rounded border border-[#C5DBB7] bg-[#E1EFD8] text-[11px] font-black text-[#36513A]">✓</span>Available</span>
+              <span className="flex items-center gap-2"><span className="inline-flex h-5 w-5 items-center justify-center rounded border border-[#C0C0C0] bg-[#D9D9D9] text-[10px] text-[#343A35]">●</span>Occupied</span>
+              <span className="flex items-center gap-2"><span className="inline-flex h-5 w-5 items-center justify-center rounded border border-[#F9D5A7] bg-[#FDE9CC] text-[10px] text-[#8C5B16]">◆</span>Reserved</span>
+              <span className="flex items-center gap-2"><span className="inline-flex h-5 w-5 items-center justify-center rounded border border-dashed border-[#AEB8AF] bg-[#F7F8F6] text-[10px] text-[#69756C]">—</span>Not in inventory</span>
+            </div>
           </header>
 
           {/* Map Content */}
-          <div className="flex-1 overflow-y-auto p-6 custom-scrollbar bg-[#fcfbf7]">
-            <div className="max-w-5xl mx-auto pb-10">
-              <div className="bg-[#eff1ea] rounded-[8px] p-8 border border-[#dce0d5] shadow-inner">
+          <div className="flex-1 min-w-0 overflow-y-auto p-5 custom-scrollbar bg-[#FDFCF8]">
+            <div className="w-full max-w-[760px] mx-auto pb-6">
+              <div className="bg-[#EEF1EA] rounded-xl p-4 md:p-5 border border-[#DCE3D9]">
                 {blockData.length > 0 ? (
                   blockData.map((b) => RenderBlock(b.block, b.totalLots))
                 ) : (
@@ -378,7 +395,7 @@ export default function PlotMap() {
               </div>
 
               {/* Stat Card */}
-              <div className="mt-8 grid grid-cols-2 md:grid-cols-5 gap-3">
+              <div className="mt-4 grid grid-cols-2 xl:grid-cols-4 gap-2">
                 <StatCard
                   label="Total Plots"
                   value={stats.total}
@@ -408,7 +425,22 @@ export default function PlotMap() {
         </main>
 
         {/* Details about sa plots naka sidebar right side*/}
-        <aside className="w-80 bg-white border-l border-gray-100 p-6 shadow-[-10px_0_15px_-3px_rgba(0,0,0,0.03)] flex flex-col z-30">
+        {selectedPlot && (
+          <button
+            type="button"
+            aria-label="Close plot details"
+            onClick={() => setSelectedPlot(null)}
+            className="lg:hidden fixed inset-0 z-30 bg-black/35"
+          />
+        )}
+        <aside
+          role={selectedPlot ? "dialog" : undefined}
+          aria-modal={selectedPlot ? true : undefined}
+          aria-label={selectedPlot ? `Plot details for ${selectedPlot.plot_id}` : undefined}
+          className={`${selectedPlot
+            ? "fixed bottom-0 inset-x-0 z-40 max-h-[78vh] rounded-t-2xl shadow-2xl lg:relative lg:inset-auto lg:max-h-none lg:rounded-none lg:shadow-none"
+            : "hidden lg:flex"} w-full lg:w-[300px] shrink-0 bg-white border-t lg:border-t-0 lg:border-l border-[#EAEFEA] p-5 flex-col overflow-y-auto`}
+        >
           {selectedPlot ? (
             <div className="animate-in slide-in-from-right duration-300 h-full flex flex-col">
               <div className="flex justify-between items-center mb-6">
@@ -619,11 +651,11 @@ export default function PlotMap() {
               </div>
             </div>
           ) : (
-            <div className="h-full flex flex-col items-center justify-center text-center opacity-30">
-              <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4 shadow-inner">
+            <div className="h-full flex flex-col items-center justify-center text-center text-[#89938B]">
+              <div className="w-12 h-12 bg-[#F5F7F4] rounded-full flex items-center justify-center mb-3">
                 <MapIcon size={24} className="text-[#3d4a3d]" />
               </div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-[#3d4a3d]">
+              <p className="text-[9px] font-semibold uppercase tracking-wider text-[#89938B]">
                 Select a Plot to View
               </p>
             </div>

@@ -25,26 +25,36 @@ const api = axios.create({
 interface MegaFormProps {
   isOpen: boolean;
   setIsOpen: (isOpen: boolean) => void;
+  initialClientId?: string;
 }
 
-// Updated Steps
 const STEPS = [
   { id: 1, title: "Client", description: "Registration" },
   { id: 2, title: "Transaction", description: "Ledger Setup" },
   { id: 3, title: "Contact", description: "Primary Contact" },
   { id: 4, title: "Co-Purchaser", description: "Optional" },
+  { id: 5, title: "Review", description: "Confirm" },
 ];
 
-export default function MegaForm({ isOpen, setIsOpen }: MegaFormProps) {
-  const queryClient = useQueryClient();
-  const currentEncoderId = localStorage.getItem("employee_id") || "EMP-001";
+const formatPeso = (value: unknown) =>
+  new Intl.NumberFormat("en-PH", {
+    style: "currency",
+    currency: "PHP",
+    minimumFractionDigits: 2,
+  }).format(Number(value) || 0);
 
-  const [currentStep, setCurrentStep] = useState(1);
-  const [clientId, setClientId] = useState<string | null>(null);
+export default function MegaForm({ isOpen, setIsOpen, initialClientId }: MegaFormProps) {
+  const queryClient = useQueryClient();
+  const currentEncoderId = localStorage.getItem("employee_id") || "";
+
+  const [currentStep, setCurrentStep] = useState(initialClientId ? 2 : 1);
+  const [clientId, setClientId] = useState<string | null>(initialClientId || null);
   const [createdTransactions, setCreatedTransactions] = useState<any[]>([]);
 
-  const [clientMode, setClientMode] = useState<"new" | "existing">("new");
-  const [existingClientId, setExistingClientId] = useState("");
+  const [clientMode, setClientMode] = useState<"new" | "existing">(
+    initialClientId ? "existing" : "new",
+  );
+  const [existingClientId, setExistingClientId] = useState(initialClientId || "");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const [selectedProvince, setSelectedProvince] = useState<string>("");
@@ -63,7 +73,10 @@ export default function MegaForm({ isOpen, setIsOpen }: MegaFormProps) {
     birthdate: "",
     civil_status: "",
     contact_number: "",
-    prepared_by: "",
+    prepared_by: currentEncoderId,
+    no_middle_name: false,
+    street_address: "",
+    zip_code: "",
   });
 
   // Fetch Employees and Existing Clients
@@ -83,6 +96,17 @@ export default function MegaForm({ isOpen, setIsOpen }: MegaFormProps) {
     },
   });
 
+  const reviewTransactionId = createdTransactions[0]?.transaction_id || "";
+  const { data: reviewTransaction, isLoading: isLoadingReviewTransaction, isError: isReviewTransactionError } = useQuery({
+    queryKey: ["pafReviewTransaction", reviewTransactionId],
+    queryFn: async () => {
+      const res = await api.get(`/transactions/${encodeURIComponent(reviewTransactionId)}`);
+      return res.data;
+    },
+    enabled: isOpen && currentStep === 5 && Boolean(reviewTransactionId),
+  });
+  const reviewClient = clients.find((client: any) => client.client_id === clientId);
+
   // Resetter
   const resetForm = () => {
     setCurrentStep(1);
@@ -98,7 +122,10 @@ export default function MegaForm({ isOpen, setIsOpen }: MegaFormProps) {
       birthdate: "",
       civil_status: "",
       contact_number: "",
-      prepared_by: "",
+      prepared_by: currentEncoderId,
+      no_middle_name: false,
+      street_address: "",
+      zip_code: "",
     });
     setSelectedProvince("");
     setSelectedCity("");
@@ -122,7 +149,7 @@ export default function MegaForm({ isOpen, setIsOpen }: MegaFormProps) {
       setErrors((prev) => ({ ...prev, contact_number: "" }));
   };
 
-  const handleInputChange = (field: string, value: string) => {
+  const handleInputChange = (field: string, value: string | boolean) => {
     setClientData({ ...clientData, [field]: value });
     if (errors[field])
       setErrors((prev) => {
@@ -161,6 +188,8 @@ export default function MegaForm({ isOpen, setIsOpen }: MegaFormProps) {
       if (!selectedProvince) newErrors.province = "Province is required.";
       if (!selectedCity) newErrors.city = "City is required.";
       if (!selectedBarangay) newErrors.barangay = "Barangay is required.";
+      if (!String(clientData.street_address || "").trim()) newErrors.street_address = "Street / house number is required.";
+      if (!String(clientData.zip_code || "").trim()) newErrors.zip_code = "ZIP code is required.";
       if (!clientData.prepared_by)
         newErrors.prepared_by = "Please select assisting staff.";
     }
@@ -238,7 +267,7 @@ export default function MegaForm({ isOpen, setIsOpen }: MegaFormProps) {
           <div className="flex justify-between items-start">
             <div>
               <h2 className="text-xl font-bold text-[#1e293b]">
-                Procedural Action Form (PAF)
+                Purchase Application Form (PAF)
               </h2>
               <p className="text-[#4A5D4E]/80 text-sm font-medium mt-1">
                 Complete the pipeline to assign plots and contacts.
@@ -399,13 +428,28 @@ export default function MegaForm({ isOpen, setIsOpen }: MegaFormProps) {
                       )}
                     </div>
                     <div className="space-y-2">
-                      <Label>Middle Name</Label>
+                      <Label>Middle Name <span className="text-xs font-normal text-gray-400">(optional)</span></Label>
                       <Input
-                        value={clientData.middle_name}
-                        onChange={(e) =>
-                          handleInputChange("middle_name", e.target.value)
-                        }
+                        value={clientData.no_middle_name ? "" : clientData.middle_name}
+                        disabled={clientData.no_middle_name}
+                        placeholder="e.g. Reyes"
+                        onChange={(e) => handleInputChange("middle_name", e.target.value)}
                       />
+                      <label className="inline-flex items-center gap-2 text-xs text-[#526157]">
+                        <input
+                          type="checkbox"
+                          checked={clientData.no_middle_name}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setClientData((previous) => ({
+                              ...previous,
+                              no_middle_name: checked,
+                              middle_name: checked ? "" : previous.middle_name,
+                            }));
+                          }}
+                        />
+                        No middle name
+                      </label>
                     </div>
                     <div className="space-y-2">
                       <Label>Contact Number *</Label>
@@ -433,10 +477,9 @@ export default function MegaForm({ isOpen, setIsOpen }: MegaFormProps) {
                         type="date"
                         className={errors.birthdate ? "border-red-500" : ""}
                         value={clientData.birthdate}
-                        onChange={(e) =>
-                          handleInputChange("birthdate", e.target.value)
-                        }
+                        onChange={(e) => handleInputChange("birthdate", e.target.value)}
                       />
+                      <p className="text-[10px] text-gray-400">Select the year first, then month and day.</p>
                       {errors.birthdate && (
                         <p className="text-xs text-red-500 font-medium">
                           {errors.birthdate}
@@ -562,6 +605,28 @@ export default function MegaForm({ isOpen, setIsOpen }: MegaFormProps) {
                       )}
                     </div>
                   </div>
+                  <div className="grid grid-cols-3 gap-4">
+                    <div className="col-span-2 space-y-2">
+                      <Label>Street / House Number *</Label>
+                      <Input
+                        placeholder="House no., street, subdivision"
+                        className={errors.street_address ? "border-red-500" : ""}
+                        value={String(clientData.street_address || "")}
+                        onChange={(e) => handleInputChange("street_address", e.target.value)}
+                      />
+                      {errors.street_address && <p className="text-xs text-red-500">{errors.street_address}</p>}
+                    </div>
+                    <div className="space-y-2">
+                      <Label>ZIP Code *</Label>
+                      <Input
+                        placeholder="e.g. 4100"
+                        inputMode="numeric"
+                        value={String(clientData.zip_code || "")}
+                        onChange={(e) => handleInputChange("zip_code", e.target.value.replace(/\D/g, "").slice(0, 10))}
+                      />
+                      {errors.zip_code && <p className="text-xs text-red-500">{errors.zip_code}</p>}
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -619,6 +684,9 @@ export default function MegaForm({ isOpen, setIsOpen }: MegaFormProps) {
             <div className="animate-in fade-in slide-in-from-right-4 duration-500">
               <AddTransaction
                 clientId={clientId}
+                preparedBy={employees.find((emp: any) => emp.employee_id === clientData.prepared_by)
+                  ? `${employees.find((emp: any) => emp.employee_id === clientData.prepared_by).first_name} ${employees.find((emp: any) => emp.employee_id === clientData.prepared_by).last_name}`
+                  : (localStorage.getItem("userName") || "")}
                 onSuccess={(txnData: any) => {
                   setCreatedTransactions([txnData]);
                   setCurrentStep(3);
@@ -675,29 +743,108 @@ export default function MegaForm({ isOpen, setIsOpen }: MegaFormProps) {
             </div>
           )}
 
-          {/* Completed */}
+          {/* Final PAF Review */}
           {currentStep === 5 && (
-            <div className="animate-in fade-in slide-in-from-right-4 duration-500 space-y-6 pt-4">
-              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-8 flex flex-col items-center justify-center text-center gap-4 shadow-sm">
-                <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mb-2 shadow-inner">
-                  <Check className="w-8 h-8" />
-                </div>
-                <div>
-                  <h3 className="text-2xl font-bold text-emerald-900 mb-2">
-                    Pipeline Registration Complete!
-                  </h3>
-                  <p className="text-sm text-emerald-700 max-w-md mx-auto">
-                    The client profile, initial ledger, and contact designations
-                    have been securely saved to the database.
-                  </p>
-                </div>
-                <Button
-                  onClick={resetForm}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-12 px-10 shadow-md mt-4 w-full md:w-auto transition-colors text-base"
-                >
-                  Finish & Close PAF
-                </Button>
+            <div className="animate-in fade-in slide-in-from-right-4 duration-500 space-y-5 pb-4">
+              <div>
+                <h3 className="text-lg font-bold text-[#313c34]">Review the details before confirming this transaction.</h3>
+                <p className="mt-1 text-xs text-[#68756B]">Check the client, plot, and payment information saved in the previous steps.</p>
               </div>
+
+              {isLoadingReviewTransaction ? (
+                <div className="flex items-center justify-center gap-2 rounded-xl border border-[#E5EBE3] bg-white p-8 text-sm text-[#68756B]">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Loading transaction review…
+                </div>
+              ) : isReviewTransactionError || !reviewTransaction ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                  Transaction details could not be loaded. Use Back to review the previous step or close and reopen the PAF.
+                </div>
+              ) : (
+                <>
+                  <section className="rounded-xl border border-[#E5EBE3] bg-white p-4 shadow-sm">
+                    <h4 className="mb-3 text-[11px] font-bold uppercase tracking-wider text-[#405443]">Client &amp; Plot</h4>
+                    <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+                      <div>
+                        <p className="text-[#7A867C]">Client</p>
+                        <p className="mt-1 font-semibold text-[#313c34]">
+                          {reviewClient
+                            ? `${reviewClient.first_name} ${reviewClient.middle_name ? `${reviewClient.middle_name} ` : ""}${reviewClient.last_name}`
+                            : `${clientData.first_name} ${clientData.last_name}`.trim() || clientId}
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-[#879187]">Client ID: {clientId}</p>
+                      </div>
+                      <div>
+                        <p className="text-[#7A867C]">Plot</p>
+                        <p className="mt-1 font-semibold text-[#313c34]">{reviewTransaction.plot_id} · {reviewTransaction.plot_type || "Plot"}</p>
+                      </div>
+                      <div>
+                        <p className="text-[#7A867C]">Plot size</p>
+                        <p className="mt-1 font-semibold text-[#313c34]">{reviewTransaction.plot_size || "2.44 sqm"} · Standard size</p>
+                      </div>
+                      <div>
+                        <p className="text-[#7A867C]">Transaction reference</p>
+                        <p className="mt-1 font-semibold text-[#313c34]">{reviewTransaction.professional_receipt || "—"} / {reviewTransaction.sales_invoice || "—"}</p>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section className="rounded-xl border border-[#E5EBE3] bg-white p-4 shadow-sm">
+                    <h4 className="mb-3 text-[11px] font-bold uppercase tracking-wider text-[#405443]">Payment Summary</h4>
+                    <div className="space-y-3 text-xs">
+                      <div className="flex items-center justify-between gap-3"><span className="text-[#68756B]">Contract price</span><strong className="text-[#313c34]">{formatPeso(reviewTransaction.plot_price)}</strong></div>
+                      <div className="flex items-center justify-between gap-3"><span className="text-[#68756B]">Spot discount</span><strong className="text-right text-amber-700">Eligibility pending confirmation</strong></div>
+                      <div className="flex items-center justify-between gap-3"><span className="text-[#68756B]">Downpayment</span><strong className="text-[#313c34]">{formatPeso(reviewTransaction.downpayment)}</strong></div>
+                      <div className="flex items-center justify-between gap-3"><span className="text-[#68756B]">Balance after downpayment</span><strong className="text-[#313c34]">{formatPeso(reviewTransaction.remaining_balance)}</strong></div>
+                      <div className="flex items-center justify-between gap-3"><span className="text-[#68756B]">Interest method</span><strong className="text-amber-700">Pending confirmation</strong></div>
+                      <div className="flex items-center justify-between gap-3"><span className="text-[#68756B]">Interest rate</span><strong className="text-amber-700">Pending confirmation</strong></div>
+                      <div className="flex items-center justify-between gap-3"><span className="text-[#68756B]">Total interest</span><strong className="text-amber-700">To be calculated</strong></div>
+                      <div className="flex items-center justify-between gap-3"><span className="text-[#68756B]">Total payable</span><strong className="text-amber-700">To be calculated</strong></div>
+                      <div className="flex items-center justify-between gap-3"><span className="text-[#68756B]">Monthly amortization</span><strong className="text-amber-700">To be calculated</strong></div>
+                      <div className="flex items-center justify-between gap-3"><span className="text-[#68756B]">Payment term / schedule</span><strong className="text-[#313c34]">{Number(reviewTransaction.years_to_pay || 1)} {Number(reviewTransaction.years_to_pay || 1) === 1 ? "Year" : "Years"} · {Number(reviewTransaction.years_to_pay || 1) * 12} monthly installments</strong></div>
+                    </div>
+                  </section>
+
+                  <section className="rounded-xl border border-[#E8D9B8] bg-[#FBF6EA] p-4">
+                    <h4 className="text-[10px] font-bold uppercase tracking-wide text-[#8A6221]">Terms to Confirm</h4>
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-[#796747]">
+                      Interest method, rate basis, late penalties, and spot-discount eligibility must be approved before final figures are quoted. Values marked pending are not final.
+                    </p>
+                  </section>
+                </>
+              )}
+
+              <div className="flex flex-col-reverse gap-2 border-t border-[#E7ECE5] pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setCurrentStep(4)}
+                  className="border-[#D8E1D7] text-[#526157]"
+                >
+                  Back
+                </Button>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => window.print()}
+                    disabled={!reviewTransaction}
+                    className="border-[#D8E1D7] text-[#405443]"
+                  >
+                    Preview Agreement
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled
+                    title="Final confirmation is disabled until the payment terms are approved."
+                    className="bg-[#D9E0D9] text-[#788278]"
+                  >
+                    Confirm after approval
+                  </Button>
+                </div>
+              </div>
+              <p className="text-center text-[10px] text-[#859087]">
+                Your client and transaction records are saved. Final financial confirmation remains pending approval.
+              </p>
             </div>
           )}
         </div>

@@ -44,9 +44,11 @@ const api = axios.create({
 export default function AddTransaction({
   clientId,
   onSuccess,
+  preparedBy,
 }: {
   clientId: string;
   onSuccess?: (data: any) => void;
+  preparedBy?: string;
 }) {
   const queryClient = useQueryClient();
 
@@ -67,7 +69,7 @@ export default function AddTransaction({
     monthlypayment: 0,
     status: "Pending",
     years_to_pay: 1,
-    prepared_by: "",
+    prepared_by: preparedBy || "",
   };
 
   // 1. COMPONENT STATE HOOKS
@@ -126,7 +128,7 @@ export default function AddTransaction({
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
     if (!formData.plot_id) newErrors.plot_id = "Please select a valid plot.";
-    if (!formData.prepared_by)
+    if (!(preparedBy || formData.prepared_by))
       newErrors.prepared_by = "Please select the assisting employee.";
     if (Number(formData.contract_price) <= 0)
       newErrors.contract_price = "Contract price must be greater than 0.";
@@ -250,8 +252,10 @@ export default function AddTransaction({
       // --- END DOUBLE BOOKING GUARD ---
 
       // Step 1: Submit transaction object
+      const preparedByValue = preparedBy || formData.prepared_by;
       const transactionPayload = {
         ...formData,
+        prepared_by: preparedByValue,
         professional_receipt: `PR-${formData.professional_receipt}`,
         sales_invoice: `SI-${formData.sales_invoice}`,
         plot_size: `${formData.plot_size} sqm`,
@@ -275,8 +279,8 @@ export default function AddTransaction({
           fileFormData.append("file", file);
           fileFormData.append("transaction_id", generatedTransactionId);
           fileFormData.append("file_name", file.name);
-          fileFormData.append("prepared_by", formData.prepared_by);
-          fileFormData.append("uploaded_by", formData.prepared_by);
+          fileFormData.append("prepared_by", preparedByValue);
+          fileFormData.append("uploaded_by", preparedByValue);
           if (employeeId) fileFormData.append("employee_id", employeeId);
 
           return api.post(
@@ -289,7 +293,11 @@ export default function AddTransaction({
         });
         await Promise.all(uploadPromises);
       }
-      return txResponse.data;
+      return {
+        ...txResponse.data,
+        transaction_id: generatedTransactionId,
+        plot_id: formData.plot_id,
+      };
     },
     onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["client", clientId] });
@@ -904,38 +912,32 @@ export default function AddTransaction({
           >
             Prepared By <span className="text-red-500">*</span>
           </Label>
-          <select
-            name="prepared_by"
-            className={cn(
-              "flex h-10 w-full rounded-md border bg-white px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-[#4a5a4a] text-gray-800 disabled:opacity-50",
-              errors.prepared_by
-                ? "border-red-500 bg-red-50/50"
-                : "border-gray-200",
-            )}
-            value={formData.prepared_by}
-            onChange={handleInputChange}
-            disabled={isLoadingEmployees || submitTransaction.isPending}
-            required
-          >
-            <option value="">
-              {isLoadingEmployees
-                ? "-- Loading active staff... --"
-                : "-- Select Assisting Employee --"}
-            </option>
-            {employees.map((emp: any) => {
-              const fullName = `${emp.first_name} ${emp.last_name}`;
-              return (
-                <option key={emp.employee_id} value={fullName}>
-                  {fullName} ({emp.role})
-                </option>
-              );
-            })}
-          </select>
-          {errors.prepared_by && (
-            <span className="text-[10px] text-red-500 font-medium">
-              {errors.prepared_by}
-            </span>
+          {preparedBy ? (
+            <div className="flex h-10 items-center rounded-md border border-[#DCE4DD] bg-[#F4F7F3] px-3 text-sm font-medium text-[#3D4A3D]">
+              {preparedBy} <span className="ml-2 text-xs font-normal text-gray-500">(carried forward)</span>
+            </div>
+          ) : (
+            <select
+              name="prepared_by"
+              className={cn(
+                "flex h-10 w-full rounded-md border bg-white px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-[#4a5a4a] text-gray-800 disabled:opacity-50",
+                errors.prepared_by ? "border-red-500 bg-red-50/50" : "border-gray-200",
+              )}
+              value={formData.prepared_by}
+              onChange={handleInputChange}
+              disabled={isLoadingEmployees || submitTransaction.isPending}
+              required
+            >
+              <option value="">
+                {isLoadingEmployees ? "-- Loading active staff... --" : "-- Select Assisting Employee --"}
+              </option>
+              {employees.map((emp: any) => {
+                const fullName = `${emp.first_name} ${emp.last_name}`;
+                return <option key={emp.employee_id} value={fullName}>{fullName} ({emp.role})</option>;
+              })}
+            </select>
           )}
+          {errors.prepared_by && <span className="text-[10px] text-red-500 font-medium">{errors.prepared_by}</span>}
         </div>
       </div>
 

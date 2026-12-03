@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
+import { useAddress } from "@/hooks/useAddress";
 
 interface Props {
   clientId: string;
@@ -17,333 +18,158 @@ const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:3000/api";
 const api = axios.create({
   baseURL: API_BASE_URL,
-  headers: {
-    "ngrok-skip-browser-warning": "true",
-    "Content-Type": "application/json",
-  },
+  headers: { "ngrok-skip-browser-warning": "true", "Content-Type": "application/json" },
 });
 
-export default function AddCoPurchaser({
-  clientId,
-  transactions,
-  onSuccess,
-}: Props) {
+const RELATIONSHIP_OPTIONS = [
+  "Spouse", "Child", "Parent", "Sibling", "Grandchild", "Relative",
+  "Legal Representative", "Friend / Associate", "Other",
+];
+
+const emptyForm = {
+  transaction_id: "",
+  first_name: "",
+  last_name: "",
+  middle_name: "",
+  no_middle_name: false,
+  relation: "",
+  birthdate: "",
+  civil_status: "",
+  contact_number: "",
+  province: "",
+  city: "",
+  barangay: "",
+  street_address: "",
+  zip_code: "",
+};
+
+export default function AddCoPurchaser({ clientId, transactions, onSuccess }: Props) {
   const queryClient = useQueryClient();
-
-  const [formData, setFormData] = useState({
-    transaction_id: "",
-    first_name: "",
-    last_name: "",
-    middle_name: "",
-    contact_number: "",
-    prepared_by: "",
-  });
-
+  const [formData, setFormData] = useState(emptyForm);
   const [errors, setErrors] = useState<Record<string, string>>({});
-
-  // Fetch Employees
-  const { data: employees = [], isLoading: isLoadingEmployees } = useQuery({
-    queryKey: ["employees"],
-    queryFn: async () => {
-      const res = await api.get("/employees");
-      return res.data;
-    },
-    staleTime: 1000 * 60 * 10,
-  });
-
-  // Intelligent +63 PH Format Mask Handler
-  const handleContactChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    let inputVal = e.target.value;
-
-    if (!inputVal) {
-      setFormData((prev) => ({ ...prev, contact_number: "" }));
-      return;
-    }
-
-    // Keep numbers and the leading plus symbol only
-    let cleaned = inputVal.replace(/[^\d+]/g, "");
-
-    // Enforce conversion to +63 format
-    if (!cleaned.startsWith("+63")) {
-      const digits = cleaned.replace(/\D/g, "");
-      if (digits.startsWith("63")) {
-        cleaned = "+" + digits;
-      } else if (digits.startsWith("0")) {
-        cleaned = "+63" + digits.substring(1);
-      } else if (digits.length > 0) {
-        cleaned = "+63" + digits;
-      }
-    }
-
-    // Cap string length at 13 characters (+63 plus 10 trailing mobile digits)
-    if (cleaned.length > 13) {
-      cleaned = cleaned.substring(0, 13);
-    }
-
-    setFormData((prev) => ({ ...prev, contact_number: cleaned }));
-
-    // Live Validation Output
-    if (cleaned.length >= 4 && cleaned[3] !== "9") {
-      setErrors((prev) => ({
-        ...prev,
-        contact_number: "Philippine mobile numbers must start with +639",
-      }));
-    } else if (cleaned.length > 0 && cleaned.length < 13) {
-      setErrors((prev) => ({
-        ...prev,
-        contact_number: "Number must be exactly 13 characters (+639XXXXXXXXX)",
-      }));
-    } else {
-      setErrors((prev) => {
-        const copy = { ...prev };
-        delete copy.contact_number;
-        return copy;
-      });
-    }
-  };
+  const [provinceCode, setProvinceCode] = useState("");
+  const [cityCode, setCityCode] = useState("");
+  const [barangayCode, setBarangayCode] = useState("");
+  const { provinces = [], cities = [], barangays = [] } = useAddress(provinceCode, cityCode, barangayCode);
 
   const mutation = useMutation({
-    mutationFn: (newData: any) => {
-      return api.post(`/contacts/${clientId}/co-purchasers`, newData);
-    },
+    mutationFn: (payload: Record<string, unknown>) =>
+      api.post(`/contacts/${clientId}/co-purchasers`, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["client", clientId] });
       toast.success("Co-purchaser added successfully!");
-
-      setFormData({
-        transaction_id: "",
-        first_name: "",
-        last_name: "",
-        middle_name: "",
-        contact_number: "",
-        prepared_by: "",
-      });
+      setFormData(emptyForm);
+      setProvinceCode(""); setCityCode(""); setBarangayCode("");
       setErrors({});
-      if (onSuccess) onSuccess();
+      onSuccess?.();
     },
-    onError: () => toast.error("Failed to add co-purchaser."),
+    onError: (error: any) => toast.error(error.response?.data?.error || "Failed to add co-purchaser."),
   });
 
-  // Strict Validation: Every field configuration is treated as mandatory
-  const validateForm = () => {
-    const currentErrors: Record<string, string> = {};
-
-    if (!formData.transaction_id)
-      currentErrors.transaction_id = "Please pick a linked plot transaction.";
-    if (!formData.first_name.trim())
-      currentErrors.first_name = "First name is required.";
-    if (!formData.last_name.trim())
-      currentErrors.last_name = "Last name is required.";
-    if (!formData.middle_name.trim())
-      currentErrors.middle_name = "Middle name is required.";
-    if (!formData.prepared_by)
-      currentErrors.prepared_by = "Please select the assisting representative.";
-
-    if (!formData.contact_number) {
-      currentErrors.contact_number = "Contact number is required.";
-    } else if (
-      !formData.contact_number.startsWith("+639") ||
-      formData.contact_number.length !== 13
-    ) {
-      currentErrors.contact_number =
-        "Must be a valid 13-digit PH number starting with +639.";
-    }
-
-    setErrors(currentErrors);
-    return Object.keys(currentErrors).length === 0;
+  const update = (field: keyof typeof emptyForm, value: string | boolean) => {
+    setFormData((previous) => ({ ...previous, [field]: value }));
+    setErrors((previous) => ({ ...previous, [field]: "" }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handlePhoneChange = (value: string) => {
+    let cleaned = value.replace(/[^\d+]/g, "");
+    if (!cleaned.startsWith("+63")) {
+      const digits = cleaned.replace(/\D/g, "");
+      if (digits.startsWith("63")) cleaned = `+${digits}`;
+      else if (digits.startsWith("0")) cleaned = `+63${digits.slice(1)}`;
+      else if (digits) cleaned = `+63${digits}`;
+    }
+    update("contact_number", cleaned.slice(0, 13));
+  };
 
-    if (!validateForm()) {
-      toast.error("Please fill in all required profile settings.");
+  const selectedTransactionId = transactions.length === 1
+    ? transactions[0].transaction_id
+    : formData.transaction_id;
+
+  const validate = () => {
+    const next: Record<string, string> = {};
+    if (!selectedTransactionId) next.transaction_id = "A plot transaction is required.";
+    if (!formData.first_name.trim()) next.first_name = "First name is required.";
+    if (!formData.last_name.trim()) next.last_name = "Last name is required.";
+    if (!formData.no_middle_name && formData.middle_name && !/^[a-zA-Z\sñÑ-]+$/.test(formData.middle_name)) next.middle_name = "Use letters only.";
+    if (!formData.relation) next.relation = "Relationship is required.";
+    if (!formData.birthdate) next.birthdate = "Birthdate is required.";
+    if (!formData.civil_status) next.civil_status = "Civil status is required.";
+    if (!/^\+639\d{9}$/.test(formData.contact_number)) next.contact_number = "Use a valid Philippine mobile number (+639XXXXXXXXX).";
+    if (!formData.province) next.province = "Province is required.";
+    if (!formData.city) next.city = "City / municipality is required.";
+    if (!formData.barangay) next.barangay = "Barangay is required.";
+    if (!formData.street_address.trim()) next.street_address = "Street / house number is required.";
+    if (!formData.zip_code.trim()) next.zip_code = "ZIP code is required.";
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!validate()) {
+      toast.error("Please complete the required co-purchaser details.");
       return;
     }
-
-    const employeeId = localStorage.getItem("employee_id") || null;
-
     mutation.mutate({
       ...formData,
-      employee_id: employeeId,
+      transaction_id: selectedTransactionId,
+      middle_name: formData.no_middle_name ? "" : formData.middle_name,
+      prepared_by: localStorage.getItem("userName") || "",
+      employee_id: localStorage.getItem("employee_id") || null,
     });
   };
 
+  const selectClass = (field: string) => `h-10 w-full rounded-md border bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#4a5a4a] ${errors[field] ? "border-red-500" : "border-gray-300"}`;
+  const fieldError = (field: string) => errors[field] ? <p className="text-xs text-red-500">{errors[field]}</p> : null;
+
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      {/* Transaction Selector */}
-      <div className="flex flex-col gap-1.5">
-        <Label className="text-sm font-semibold text-gray-700">
-          Associated Plot Transaction *
-        </Label>
-        <select
-          className={`flex h-10 w-full rounded-md border bg-white px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-[#4a5a4a] text-gray-800 ${
-            errors.transaction_id
-              ? "border-red-500 focus:ring-red-500"
-              : "border-gray-300"
-          }`}
-          value={formData.transaction_id}
-          onChange={(e) => {
-            setFormData({ ...formData, transaction_id: e.target.value });
-            if (errors.transaction_id)
-              setErrors((p) => ({ ...p, transaction_id: "" }));
-          }}
-        >
-          <option value="">-- Select Plot / Reference Code --</option>
-          {transactions.map((txn) => (
-            <option key={txn.transaction_id} value={txn.transaction_id}>
-              Plot: {txn.plot_id || "Unassigned"} (
-              {txn.transaction_id.substring(0, 8).toUpperCase()})
-            </option>
-          ))}
-        </select>
-        {errors.transaction_id && (
-          <p className="text-xs text-red-500 font-medium">
-            {errors.transaction_id}
-          </p>
-        )}
-      </div>
-
-      {/* Name Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="flex flex-col gap-1.5">
-          <Label className="text-sm font-semibold text-gray-700">
-            First Name *
-          </Label>
-          <Input
-            className={`bg-white border-gray-300 shadow-sm focus-visible:ring-[#4a5a4a] ${errors.first_name && "border-red-500 focus-visible:ring-red-500"}`}
-            value={formData.first_name}
-            onChange={(e) => {
-              setFormData({ ...formData, first_name: e.target.value });
-              if (errors.first_name)
-                setErrors((p) => ({ ...p, first_name: "" }));
-            }}
-          />
-          {errors.first_name && (
-            <p className="text-xs text-red-500 font-medium">
-              {errors.first_name}
-            </p>
-          )}
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <Label className="text-sm font-semibold text-gray-700">
-            Last Name *
-          </Label>
-          <Input
-            className={`bg-white border-gray-300 shadow-sm focus-visible:ring-[#4a5a4a] ${errors.last_name && "border-red-500 focus-visible:ring-red-500"}`}
-            value={formData.last_name}
-            onChange={(e) => {
-              setFormData({ ...formData, last_name: e.target.value });
-              if (errors.last_name) setErrors((p) => ({ ...p, last_name: "" }));
-            }}
-          />
-          {errors.last_name && (
-            <p className="text-xs text-red-500 font-medium">
-              {errors.last_name}
-            </p>
-          )}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="flex flex-col gap-1.5">
-          <Label className="text-sm font-semibold text-gray-700">
-            Middle Name *
-          </Label>
-          <Input
-            className={`bg-white border-gray-300 shadow-sm focus-visible:ring-[#4a5a4a] ${errors.middle_name && "border-red-500 focus-visible:ring-red-500"}`}
-            value={formData.middle_name}
-            onChange={(e) => {
-              setFormData({ ...formData, middle_name: e.target.value });
-              if (errors.middle_name)
-                setErrors((p) => ({ ...p, middle_name: "" }));
-            }}
-          />
-          {errors.middle_name && (
-            <p className="text-xs text-red-500 font-medium">
-              {errors.middle_name}
-            </p>
-          )}
-        </div>
-
-        {/* Formatted Contact Field */}
-        <div className="flex flex-col gap-1.5">
-          <Label className="text-sm font-semibold text-gray-700">
-            Contact Number *
-          </Label>
-          <div className="relative">
-            <Input
-              type="text"
-              placeholder="+639XXXXXXXXX"
-              className={`bg-white border-gray-300 shadow-sm tracking-wide font-mono focus-visible:ring-[#4a5a4a] ${
-                errors.contact_number &&
-                "border-red-500 focus-visible:ring-red-500"
-              }`}
-              value={formData.contact_number}
-              onChange={handleContactChange}
-            />
-            <span className="absolute right-3 top-2.5 text-xs text-gray-400 font-mono">
-              {formData.contact_number.length}/13
-            </span>
+      <div className="space-y-1.5">
+        <Label>Associated Plot Transaction *</Label>
+        {transactions.length === 1 ? (
+          <div className="rounded-md border border-[#DCE4DD] bg-[#F4F7F3] px-3 py-2.5 text-sm text-[#3D4A3D]">
+            Plot {transactions[0].plot_id || "—"} · {String(transactions[0].transaction_id).slice(0, 8).toUpperCase()} <span className="ml-1 text-xs text-gray-500">(carried forward)</span>
           </div>
-          {errors.contact_number && (
-            <p className="text-xs text-red-500 font-medium">
-              {errors.contact_number}
-            </p>
-          )}
+        ) : (
+          <select className={selectClass("transaction_id")} value={formData.transaction_id} onChange={(e) => update("transaction_id", e.target.value)}>
+            <option value="">Select a plot transaction</option>
+            {transactions.map((txn) => <option key={txn.transaction_id} value={txn.transaction_id}>Plot {txn.plot_id || "Unassigned"} · {String(txn.transaction_id).slice(0, 8).toUpperCase()}</option>)}
+          </select>
+        )}
+        {fieldError("transaction_id")}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="space-y-1.5"><Label>First Name *</Label><Input placeholder="e.g. Maria" value={formData.first_name} onChange={(e) => update("first_name", e.target.value)} />{fieldError("first_name")}</div>
+        <div className="space-y-1.5"><Label>Last Name *</Label><Input placeholder="e.g. Santos" value={formData.last_name} onChange={(e) => update("last_name", e.target.value)} />{fieldError("last_name")}</div>
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label>Middle Name <span className="font-normal text-gray-400">(optional)</span></Label>
+          <Input placeholder="e.g. Reyes" value={formData.no_middle_name ? "" : formData.middle_name} disabled={formData.no_middle_name} onChange={(e) => update("middle_name", e.target.value)} />
+          <label className="inline-flex items-center gap-2 text-xs text-[#526157]"><input type="checkbox" checked={formData.no_middle_name} onChange={(e) => { update("no_middle_name", e.target.checked); if (e.target.checked) update("middle_name", ""); }} />No middle name</label>
+          {fieldError("middle_name")}
+        </div>
+        <div className="space-y-1.5"><Label>Relationship *</Label><select className={selectClass("relation")} value={formData.relation} onChange={(e) => update("relation", e.target.value)}><option value="">Select relationship</option>{RELATIONSHIP_OPTIONS.map((option) => <option key={option}>{option}</option>)}</select>{fieldError("relation")}</div>
+        <div className="space-y-1.5"><Label>Birthdate *</Label><Input type="date" value={formData.birthdate} onChange={(e) => update("birthdate", e.target.value)} /><p className="text-[10px] text-gray-400">Select the year first, then month and day.</p>{fieldError("birthdate")}</div>
+        <div className="space-y-1.5"><Label>Civil Status *</Label><select className={selectClass("civil_status")} value={formData.civil_status} onChange={(e) => update("civil_status", e.target.value)}><option value="">Select Status</option><option>Single</option><option>Married</option><option>Widowed</option><option>Divorced</option></select>{fieldError("civil_status")}</div>
+        <div className="space-y-1.5"><Label>Mobile Number *</Label><Input placeholder="+63 9XX XXX XXXX" value={formData.contact_number} onChange={(e) => handlePhoneChange(e.target.value)} />{fieldError("contact_number")}</div>
+      </div>
+
+      <div className="border-t border-gray-100 pt-4 space-y-3">
+        <h3 className="text-sm font-semibold text-[#313c34]">Address Details</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="space-y-1.5"><Label>Province *</Label><select className={selectClass("province")} value={provinceCode} onChange={(e) => { const code = e.target.value; setProvinceCode(code); setCityCode(""); setBarangayCode(""); update("province", provinces.find((item: any) => item.code === code)?.name || ""); update("city", ""); update("barangay", ""); }}><option value="">Select Province</option>{provinces.map((item: any) => <option key={item.code} value={item.code}>{item.name}</option>)}</select>{fieldError("province")}</div>
+          <div className="space-y-1.5"><Label>City / Municipality *</Label><select className={selectClass("city")} value={cityCode} disabled={!provinceCode} onChange={(e) => { const code = e.target.value; setCityCode(code); setBarangayCode(""); update("city", cities.find((item: any) => item.code === code)?.name || ""); update("barangay", ""); }}><option value="">Select City</option>{cities.map((item: any) => <option key={item.code} value={item.code}>{item.name}</option>)}</select>{fieldError("city")}</div>
+          <div className="space-y-1.5"><Label>Barangay *</Label><select className={selectClass("barangay")} value={barangayCode} disabled={!cityCode} onChange={(e) => { const code = e.target.value; setBarangayCode(code); update("barangay", barangays.find((item: any) => item.code === code)?.name || ""); }}><option value="">Select Barangay</option>{barangays.map((item: any) => <option key={item.code} value={item.code}>{item.name}</option>)}</select>{fieldError("barangay")}</div>
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <div className="col-span-2 space-y-1.5"><Label>Street / House Number *</Label><Input placeholder="House no., street, subdivision" value={formData.street_address} onChange={(e) => update("street_address", e.target.value)} />{fieldError("street_address")}</div>
+          <div className="space-y-1.5"><Label>ZIP Code *</Label><Input inputMode="numeric" placeholder="4100" value={formData.zip_code} onChange={(e) => update("zip_code", e.target.value.replace(/\D/g, "").slice(0, 10))} />{fieldError("zip_code")}</div>
         </div>
       </div>
 
-      {/* Employee Dropdown */}
-      <div className="flex flex-col gap-1.5">
-        <Label className="text-sm font-semibold text-gray-700">
-          Assisted / Prepared By *
-        </Label>
-        <select
-          disabled={isLoadingEmployees}
-          className={`flex h-10 w-full rounded-md border bg-white px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-[#4a5a4a] text-gray-800 ${
-            errors.prepared_by
-              ? "border-red-500 focus:ring-red-500"
-              : "border-gray-300"
-          }`}
-          value={formData.prepared_by}
-          onChange={(e) => {
-            setFormData({ ...formData, prepared_by: e.target.value });
-            if (errors.prepared_by)
-              setErrors((p) => ({ ...p, prepared_by: "" }));
-          }}
-        >
-          <option value="">
-            {isLoadingEmployees
-              ? "Syncing Employee Database..."
-              : "-- Select Assisting Employee --"}
-          </option>
-          {employees.map((emp: any) => {
-            const fullName = `${emp.first_name} ${emp.last_name}`;
-            return (
-              <option key={emp.employee_id} value={fullName}>
-                {fullName} ({emp.role || "Staff"})
-              </option>
-            );
-          })}
-        </select>
-        {errors.prepared_by && (
-          <p className="text-xs text-red-500 font-medium">
-            {errors.prepared_by}
-          </p>
-        )}
-      </div>
-
-      <Button
-        type="submit"
-        className="w-full bg-[#4a5a4a] hover:bg-[#3a4a3f] text-white font-bold py-6 rounded-lg transition-all shadow-sm mt-3 flex items-center justify-center gap-2"
-        disabled={mutation.isPending}
-      >
-        {mutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-        {mutation.isPending
-          ? "Processing Parameters..."
-          : "Add Co-Purchaser Profile"}
+      <Button type="submit" disabled={mutation.isPending} className="w-full bg-[#4A5D4E] hover:bg-[#3b4b3e] text-white">
+        {mutation.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</> : "Add Co-Purchaser"}
       </Button>
     </form>
   );

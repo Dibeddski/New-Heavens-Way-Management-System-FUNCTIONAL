@@ -1,5 +1,5 @@
 // pages/account/AccountPage.tsx
-import React, { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect } from "react";
 import axios from "axios";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -30,7 +30,6 @@ const api = axios.create({
 
 export default function AccountPage() {
   const queryClient = useQueryClient();
-  const currentUserRole = localStorage.getItem("userRole") || "";
 
   const [searchTerm, setSearchTerm] = useState("");
   const [roleFilter, setRoleFilter] = useState("All Roles");
@@ -131,30 +130,30 @@ export default function AccountPage() {
   }
 
   return (
-    <div className="space-y-8 pb-8">
+    <div className="nhw-page min-h-full space-y-6 pb-8">
       {/* --- HEADER SECTION --- */}
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-serif font-bold text-[#2A3B2E]">
+          <h1 className="text-[30px] leading-9 font-serif font-bold text-[#313c34]">
             Account Management
           </h1>
           <p className="text-sm text-gray-500 mt-1">
-            Manage system user accounts and access permissions.
+            Manage staff accounts, roles, and access safely.
           </p>
         </div>
 
         <Button
           onClick={handleCreateNew}
-          className="bg-[#4A5D4E] hover:bg-[#3b4b3e] text-white flex items-center gap-2 h-11 px-5 rounded-md shadow-sm font-medium w-full sm:w-auto justify-center"
+          className="bg-[#4A5D4E] hover:bg-[#3b4b3e] text-white flex items-center gap-2 h-11 px-5 rounded-xl shadow-sm font-medium w-full sm:w-auto justify-center"
         >
           <Plus className="h-4 w-4" /> Create New Account
         </Button>
       </div>
 
       {/* State Card */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         {/* Total Accounts */}
-        <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm flex items-center gap-4">
+        <div className="bg-white p-5 rounded-xl border border-[#EAEFEA] shadow-sm flex items-center gap-4">
           <div className="h-12 w-12 rounded-full bg-[#E8F0EA] flex items-center justify-center text-[#4A5D4E]">
             <Users className="h-6 w-6" />
           </div>
@@ -162,7 +161,7 @@ export default function AccountPage() {
             <p className="text-[11px] font-bold uppercase text-gray-500 tracking-wider">
               Total Accounts
             </p>
-            <p className="text-2xl font-bold text-[#2A3B2E] leading-tight">
+            <p className="text-2xl font-bold text-[#313c34] leading-tight">
               {stats.total}
             </p>
             <p className="text-xs text-gray-400 mt-0.5">All user accounts</p>
@@ -170,7 +169,7 @@ export default function AccountPage() {
         </div>
 
         {/* Active Accounts */}
-        <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm flex items-center gap-4">
+        <div className="bg-white p-5 rounded-xl border border-[#EAEFEA] shadow-sm flex items-center gap-4">
           <div className="h-12 w-12 rounded-full bg-amber-50 flex items-center justify-center text-amber-600">
             <UserCheck className="h-6 w-6" />
           </div>
@@ -178,7 +177,7 @@ export default function AccountPage() {
             <p className="text-[11px] font-bold uppercase text-gray-500 tracking-wider">
               Active Accounts
             </p>
-            <p className="text-2xl font-bold text-[#2A3B2E] leading-tight">
+            <p className="text-2xl font-bold text-[#313c34] leading-tight">
               {stats.active}
             </p>
             <p className="text-xs text-gray-400 mt-0.5">
@@ -188,7 +187,7 @@ export default function AccountPage() {
         </div>
 
         {/* Inactive Accounts */}
-        <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm flex items-center gap-4">
+        <div className="bg-white p-5 rounded-xl border border-[#EAEFEA] shadow-sm flex items-center gap-4">
           <div className="h-12 w-12 rounded-full bg-red-50 flex items-center justify-center text-red-500">
             <UserMinus className="h-6 w-6" />
           </div>
@@ -196,7 +195,7 @@ export default function AccountPage() {
             <p className="text-[11px] font-bold uppercase text-gray-500 tracking-wider">
               Inactive Accounts
             </p>
-            <p className="text-2xl font-bold text-[#2A3B2E] leading-tight">
+            <p className="text-2xl font-bold text-[#313c34] leading-tight">
               {stats.inactive}
             </p>
             <p className="text-xs text-gray-400 mt-0.5">Soft deleted</p>
@@ -204,7 +203,7 @@ export default function AccountPage() {
         </div>
 
         {/* Administrators */}
-        <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm flex items-center gap-4">
+        <div className="bg-white p-5 rounded-xl border border-[#EAEFEA] shadow-sm flex items-center gap-4">
           <div className="h-12 w-12 rounded-full bg-gray-50 flex items-center justify-center text-gray-600">
             <Shield className="h-6 w-6" />
           </div>
@@ -212,7 +211,7 @@ export default function AccountPage() {
             <p className="text-[11px] font-bold uppercase text-gray-500 tracking-wider">
               Administrators
             </p>
-            <p className="text-2xl font-bold text-[#2A3B2E] leading-tight">
+            <p className="text-2xl font-bold text-[#313c34] leading-tight">
               {stats.admins}
             </p>
             <p className="text-xs text-gray-400 mt-0.5">
@@ -223,9 +222,9 @@ export default function AccountPage() {
       </div>
 
       {/* Filters & tables */}
-      <div className="bg-white border border-gray-100 shadow-sm rounded-xl overflow-hidden">
+      <div className="bg-white border border-[#EAEFEA] shadow-sm rounded-2xl overflow-hidden">
         {/* Filters */}
-        <div className="p-4 border-b border-gray-100 flex flex-col md:flex-row gap-4 items-center justify-between bg-white">
+        <div className="p-4 border-b border-[#EAEFEA] flex flex-col md:flex-row gap-4 items-center justify-between bg-white">
           <div className="relative w-full md:w-[350px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
             <input
@@ -233,7 +232,7 @@ export default function AccountPage() {
               placeholder="Search by name, username, or role..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#4A5D4E]/20 focus:border-[#4A5D4E] transition-all"
+              className="w-full pl-9 pr-4 py-2.5 bg-white border border-[#EAEFEA] rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#4A5D4E]/20 focus:border-[#4A5D4E] transition-all"
             />
           </div>
 
@@ -241,7 +240,7 @@ export default function AccountPage() {
             <select
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
-              className="w-full md:w-auto bg-white border border-gray-200 rounded-md text-sm px-3 py-2 text-gray-600 focus:outline-none focus:ring-2 focus:ring-[#4A5D4E]/20"
+              className="w-full md:w-auto bg-white border border-[#EAEFEA] rounded-xl text-sm px-3 py-2.5 text-gray-600 focus:outline-none focus:ring-2 focus:ring-[#4A5D4E]/20"
             >
               <option value="All Roles">All Roles</option>
               <option value="Admin">Administrator</option>
@@ -250,7 +249,7 @@ export default function AccountPage() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full md:w-auto bg-white border border-gray-200 rounded-md text-sm px-3 py-2 text-gray-600 focus:outline-none focus:ring-2 focus:ring-[#4A5D4E]/20"
+              className="w-full md:w-auto bg-white border border-[#EAEFEA] rounded-xl text-sm px-3 py-2.5 text-gray-600 focus:outline-none focus:ring-2 focus:ring-[#4A5D4E]/20"
             >
               <option value="All Status">All Status</option>
               <option value="Active">Active</option>
@@ -262,7 +261,7 @@ export default function AccountPage() {
         {/* Data Table */}
         <div className="overflow-x-auto min-h-[400px]">
           <table className="w-full text-left whitespace-nowrap">
-            <thead className="bg-white text-[10px] uppercase tracking-wider text-gray-400 border-b border-gray-100">
+            <thead className="bg-[#F3F5F2] text-[10px] uppercase tracking-wider text-[#65736A] border-b border-[#EAEFEA]">
               <tr>
                 <th className="px-6 py-4 font-bold">User</th>
                 <th className="px-6 py-4 font-bold">Role</th>
@@ -281,7 +280,7 @@ export default function AccountPage() {
                 return (
                   <tr
                     key={emp.employee_id}
-                    className="hover:bg-gray-50/50 transition"
+                    className="hover:bg-[#F8FAF7] transition border-b border-[#EEF1ED]"
                   >
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">

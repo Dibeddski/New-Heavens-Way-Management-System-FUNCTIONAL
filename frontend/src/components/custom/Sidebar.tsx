@@ -49,10 +49,10 @@ export default function Sidebar({
   ];
 
   return (
-    <aside className="w-64 bg-[#4A5D4E] text-white flex flex-col justify-between shadow-xl h-full min-h-screen">
+    <aside className="w-64 min-w-64 bg-[#4A5D4E] text-white flex flex-col justify-between h-screen sticky top-0 border-r border-[#5A6E5E]/70">
       <div>
         {/* Header Area */}
-        <div className="p-6 pt-8 flex items-center gap-3 border-b border-[#5a6e5e]">
+        <div className="h-[90px] px-6 pt-8 pb-6 flex items-center gap-3 border-b border-[#5a6e5e]">
           <div>
             <h1 className="text-sm font-serif font-bold text-[#f9f8f3] tracking-wide leading-tight">
               NEW HEAVEN'S WAY
@@ -64,12 +64,12 @@ export default function Sidebar({
         </div>
 
         {/* Navigation Links */}
-        <nav className="p-4 space-y-2 mt-4">
+        <nav className="px-4 pt-8 pb-4 space-y-2">
           {navItems.map((item) => {
             // Hide admin only items if the user is not an Admin
             if (item.adminOnly && userRole !== "Admin") return null;
 
-            const isActive = activePath === item.path;
+            const isActive = activePath === item.path || activePath.startsWith(`${item.path}/`);
             const Icon = item.icon;
 
             return (
@@ -100,7 +100,7 @@ export default function Sidebar({
       </div>
 
       {/* Footer / User Profile Area */}
-      <div className="p-6 bg-[#3b4b3e] flex items-center justify-between mt-auto">
+      <div className="p-6 bg-[#3b4b3e] flex items-center justify-between mt-auto border-t border-[#5a6e5e]/50">
         <div className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-full bg-[#f9f8f3] text-[#4A5D4E] flex items-center justify-center font-bold shadow-inner uppercase">
             {/* Grab the first letter of the user's name for the avatar */}

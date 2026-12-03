@@ -29,14 +29,16 @@ router.post("/", async (req, res) => {
       province,
       city,
       barangay,
+      street_address,
+      zip_code,
       prepared_by,
       employee_id, // System alpha-numeric identifier
     } = req.body || {};
 
     const query = `
       INSERT INTO clients 
-      (client_id, first_name, middle_name, last_name, birthdate, civil_status, contact_number, province, city, barangay, prepared_by, created_at) 
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+      (client_id, first_name, middle_name, last_name, birthdate, civil_status, contact_number, province, city, barangay, street_address, zip_code, prepared_by, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
     `;
 
     await db.query(query, [
@@ -50,6 +52,8 @@ router.post("/", async (req, res) => {
       province,
       city,
       barangay,
+      street_address || "",
+      zip_code || "",
       prepared_by,
     ]);
 
@@ -84,13 +88,15 @@ router.put("/:id", async (req, res) => {
       province,
       city,
       barangay,
+      street_address,
+      zip_code,
       edited_by,
       employee_id,
     } = req.body || {};
 
     const query = `
       UPDATE clients 
-      SET first_name = ?, middle_name = ?, last_name = ?, contact_number = ?, civil_status = ?, birthdate = ?, province = ?, city = ?, barangay = ?, edited_by = ?, updated_at = NOW() 
+      SET first_name = ?, middle_name = ?, last_name = ?, contact_number = ?, civil_status = ?, birthdate = ?, province = ?, city = ?, barangay = ?, street_address = ?, zip_code = ?, edited_by = ?, updated_at = NOW()
       WHERE client_id = ?
     `;
 
@@ -104,6 +110,8 @@ router.put("/:id", async (req, res) => {
       province,
       city,
       barangay,
+      street_address || "",
+      zip_code || "",
       edited_by,
       clientID,
     ]);
@@ -129,7 +137,17 @@ router.put("/:id", async (req, res) => {
 router.get("/", async (req, res) => {
   try {
     const [clients] = await db.query(
-      "SELECT * FROM clients WHERE is_deleted = FALSE",
+      `SELECT c.*,
+              CASE WHEN EXISTS (
+                SELECT 1 FROM transactions t
+                WHERE t.client_id = c.client_id
+                  AND t.is_deleted = 0
+                  AND t.plot_id IS NOT NULL
+                  AND t.plot_id <> ''
+              ) THEN 'Complete' ELSE 'Incomplete' END AS registration_status
+       FROM clients c
+       WHERE c.is_deleted = FALSE
+       ORDER BY c.created_at DESC`,
     );
     res.json(clients);
   } catch (error) {

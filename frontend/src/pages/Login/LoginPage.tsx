@@ -17,10 +17,38 @@ const api = axios.create({
 });
 
 export default function Login() {
-  const [role, setRole] = useState<"Staff" | "Admin">("Staff");
   const [showPassword, setShowPassword] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [resetUsername, setResetUsername] = useState("");
+  const [resetMobile, setResetMobile] = useState("");
+  const [resetMessage, setResetMessage] = useState("");
+  const [isSubmittingReset, setIsSubmittingReset] = useState(false);
+
+  const handleResetRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setResetMessage("");
+    setIsSubmittingReset(true);
+    try {
+      const response = await api.post(`${API_BASE_URL}/auth/password-reset-request`, {
+        username: resetUsername.trim(),
+        mobile_number: resetMobile.trim(),
+      });
+      setResetMessage(response.data.message || "Your request has been received.");
+    } catch (error: unknown) {
+      const message = axios.isAxiosError<{ error?: string }>(error)
+        ? error.response?.data?.error
+        : error instanceof Error
+          ? error.message
+          : undefined;
+      setResetMessage(
+        message || "Unable to submit your request. Please contact your administrator.",
+      );
+    } finally {
+      setIsSubmittingReset(false);
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,30 +57,35 @@ export default function Login() {
       const response = await api.post(`${API_BASE_URL}/auth/login`, {
         username,
         password,
-        role,
       });
       // Save the JWT token returned by the backend to local Storage
       // This token will be used for authenticating future API requests to protected routes
       localStorage.setItem("token", response.data.token);
       // Saves the usersname and roles to the local storage so that we can use it
       localStorage.setItem("employee_id", response.data.user.employee_id);
-      localStorage.setItem("userName", response.data.user.name);
+      localStorage.setItem(
+        "userName",
+        response.data.user.display_name || response.data.user.name,
+      );
       localStorage.setItem("userRole", response.data.user.role);
       // Redirect to the Landing Page after Successful login
       // Palitan nlng ni sa Dashboard pag na Implement na tultol
       window.location.href = "/dashboard";
-    } catch (error: any) {
-      // If the backend sends back a 401 (Unauthorized), show an alert
-      alert(
-        error.response?.data?.error || "Failed to login. Please try again.",
-      );
+    } catch (error: unknown) {
+      // If the backend sends back a 401 (Unauthorized), show an alert.
+      const message = axios.isAxiosError<{ error?: string }>(error)
+        ? error.response?.data?.error
+        : error instanceof Error
+          ? error.message
+          : undefined;
+      alert(message || "Failed to login. Please try again.");
     }
   };
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row font-sans">
+    <div className="min-h-screen flex flex-col md:flex-row font-sans bg-[#FDFCF8]">
       {/* left Side: Branding */}
-      <div className="relative hidden md:flex md:w-1/2 bg-gray-900 items-center justify-center p-12 text-center overflow-hidden">
+      <div className="relative hidden md:flex md:w-[51.1%] bg-gray-900 items-center justify-center p-12 text-center overflow-hidden">
         {/* Background Image */}
         <div
           className="absolute inset-0 z-0 opacity-60 bg-cover bg-center"
@@ -88,14 +121,16 @@ export default function Login() {
       </div>
 
       {/* Right Side: Login Form */}
-      <div className="w-full md:w-1/2 flex items-center justify-center bg-[#FDFCF8] p-8">
-        <div className="max-w-md w-full">
-          <div className="text-center mb-10">
-            <h2 className="text-3xl font-serif text-[#313c34] mb-2 font-bold">
-              Welcome Back
+      <div className="w-full md:flex-1 flex items-center justify-center bg-[#FDFCF8] p-6 md:p-10">
+        <div className="w-full max-w-[448px]">
+          <div className="text-center mb-8">
+            <h2 className="text-[24px] leading-8 font-serif text-[#313c34] mb-2 font-bold">
+              {showResetPassword ? "Reset Password" : "Welcome Back"}
             </h2>
             <p className="text-gray-500 text-sm">
-              Please sign in to continue to your account
+              {showResetPassword
+                ? "Enter your username and registered mobile number."
+                : "Please sign in to continue to your account"}
             </p>
             <div className="flex items-center justify-center mt-6">
               <div className="w-16 h-[1px] bg-gray-300"></div>
@@ -112,116 +147,121 @@ export default function Login() {
             </div>
           </div>
 
-          <form onSubmit={handleLogin} className="space-y-5">
-            {/* Role Selection */}
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
-                Login as
-              </label>
-              <div className="grid grid-cols-2 gap-4">
-                <button
-                  type="button"
-                  onClick={() => setRole("Staff")}
-                  className={`flex items-center gap-3 p-3 border rounded-lg transition-all ${
-                    role === "Staff"
-                      ? "border-[#4A5D4E] bg-white ring-1 ring-[#4A5D4E]"
-                      : "border-gray-200 bg-transparent hover:bg-gray-50"
-                  }`}
-                >
-                  <div
-                    className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${role === "Staff" ? "border-[#4A5D4E]" : "border-gray-300"}`}
-                  >
-                    {role === "Staff" && (
-                      <div className="w-2 h-2 rounded-full bg-[#4A5D4E]" />
-                    )}
-                  </div>
-                  <span className="text-sm font-medium text-gray-800">
-                    Staff
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setRole("Admin")}
-                  className={`flex items-center gap-3 p-3 border rounded-lg transition-all ${
-                    role === "Admin"
-                      ? "border-[#4A5D4E] bg-white ring-1 ring-[#4A5D4E]"
-                      : "border-gray-200 bg-transparent hover:bg-gray-50"
-                  }`}
-                >
-                  <div
-                    className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${role === "Admin" ? "border-[#4A5D4E]" : "border-gray-300"}`}
-                  >
-                    {role === "Admin" && (
-                      <div className="w-2 h-2 rounded-full bg-[#4A5D4E]" />
-                    )}
-                  </div>
-                  <span className="text-sm font-medium text-gray-800">
-                    Admin
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            {/* Username */}
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
-                Username
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <User className="h-5 w-5 text-gray-400" />
-                </div>
+          {showResetPassword ? (
+            <form onSubmit={handleResetRequest} className="space-y-4">
+              <div>
+                <label className="mb-2 block text-sm font-semibold text-gray-700">Username</label>
                 <input
                   type="text"
+                  autoComplete="username"
                   placeholder="Enter your username"
-                  className="w-full pl-10 pr-3 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#4A5D4E] focus:border-[#4A5D4E] bg-transparent"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-3 focus:border-[#4A5D4E] focus:outline-none focus:ring-1 focus:ring-[#4A5D4E]"
+                  value={resetUsername}
+                  onChange={(e) => setResetUsername(e.target.value)}
                   required
                 />
               </div>
-            </div>
-
-            {/* Password */}
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
-                Password
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Lock className="h-5 w-5 text-gray-400" />
-                </div>
+              <div>
+                <label className="mb-2 block text-sm font-semibold text-gray-700">Registered mobile number</label>
                 <input
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Enter your password"
-                  className="w-full pl-10 pr-10 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#4A5D4E] focus:border-[#4A5D4E] bg-transparent"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  type="tel"
+                  autoComplete="tel"
+                  placeholder="+63 9XX XXX XXXX"
+                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-3 focus:border-[#4A5D4E] focus:outline-none focus:ring-1 focus:ring-[#4A5D4E]"
+                  value={resetMobile}
+                  onChange={(e) => setResetMobile(e.target.value)}
                   required
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600"
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-5 w-5" />
-                  ) : (
-                    <Eye className="h-5 w-5" />
-                  )}
-                </button>
               </div>
-            </div>
-
-            {/* Submit */}
-            <button
-              type="submit"
-              className="w-full bg-[#4A5D4E] text-white font-medium py-3 rounded-lg hover:bg-[#3b4b3e] transition-colors mt-4"
-            >
-              Sign In
-            </button>
-          </form>
+              <div className="rounded-lg border border-[#E2E9E1] bg-[#F4F7F2] p-3 text-xs text-[#526157]">
+                <p className="mb-1 text-[10px] font-bold uppercase tracking-wide">Reset Instructions</p>
+                Requests are recorded for administrator follow-up. Automatic SMS or email delivery is not enabled until the approved recovery channel is configured.
+              </div>
+              {resetMessage && (
+                <p role="status" className="rounded-md bg-[#F4F7F2] p-3 text-xs leading-relaxed text-[#405443]">
+                  {resetMessage}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={isSubmittingReset}
+                className="w-full rounded-lg bg-[#4A5D4E] py-3 font-medium text-white transition-colors hover:bg-[#3b4b3e] disabled:opacity-60"
+              >
+                {isSubmittingReset ? "Submitting request…" : "Request Password Reset"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowResetPassword(false);
+                  setResetMessage("");
+                }}
+                className="w-full py-2 text-sm font-semibold text-[#405443] hover:underline"
+              >
+                ← Back to Sign In
+              </button>
+              <p className="text-center text-[10px] text-gray-400">Never share a password reset code with anyone.</p>
+            </form>
+          ) : (
+            <>
+              <form onSubmit={handleLogin} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Username</label>
+                  <div className="relative">
+                    <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                      <User className="h-5 w-5 text-gray-400" />
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Enter your username"
+                      autoComplete="username"
+                      className="w-full rounded-lg border border-gray-200 bg-transparent py-3 pl-10 pr-3 focus:border-[#4A5D4E] focus:outline-none focus:ring-1 focus:ring-[#4A5D4E]"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Password</label>
+                  <div className="relative">
+                    <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                      <Lock className="h-5 w-5 text-gray-400" />
+                    </div>
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      placeholder="Enter your password"
+                      autoComplete="current-password"
+                      className="w-full rounded-lg border border-gray-200 bg-transparent py-3 pl-10 pr-10 focus:border-[#4A5D4E] focus:outline-none focus:ring-1 focus:ring-[#4A5D4E]"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    </button>
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  className="mt-4 w-full rounded-lg bg-[#4A5D4E] py-3 font-medium text-white transition-colors hover:bg-[#3b4b3e]"
+                >
+                  Sign In
+                </button>
+              </form>
+              <button
+                type="button"
+                onClick={() => setShowResetPassword(true)}
+                className="mt-5 w-full text-center text-sm font-semibold text-[#4A5D4E] hover:underline"
+              >
+                Forgot Password?
+              </button>
+            </>
+          )}
 
           {/* Footer */}
           <div className="mt-8 pt-6 border-t border-gray-200 flex items-center justify-center gap-2 text-xs text-gray-500">

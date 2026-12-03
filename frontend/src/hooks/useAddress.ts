@@ -14,7 +14,7 @@ const REGION_CODE = "0500000000";
 export function useAddress(
   selectedProvince: string,
   selectedCity: string,
-  selectedBarangay: string,
+  _selectedBarangay: string,
 ) {
   // Fetch provinces for the region
   const { data: provinces } = useQuery({

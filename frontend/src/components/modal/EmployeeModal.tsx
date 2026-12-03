@@ -12,7 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { BadgeInfo, AlertCircle } from "lucide-react";
+import { BadgeInfo, AlertCircle, Eye, EyeOff } from "lucide-react";
 
 // Axios Configuration
 const API_BASE_URL =
@@ -52,6 +52,8 @@ export default function EmployeeModal({
 
   // ✨ ADDED: Advanced validation errors dictionary state
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   // Reset states when open/close or data updates
   useEffect(() => {
@@ -66,6 +68,8 @@ export default function EmployeeModal({
         contact_number: employeeData.contact_number || "",
       });
       setErrors({}); // clear previous alerts
+      setConfirmPassword("");
+      setShowPassword(false);
     } else if (isOpen) {
       setFormData({
         first_name: "",
@@ -77,6 +81,8 @@ export default function EmployeeModal({
         contact_number: "",
       });
       setErrors({});
+      setConfirmPassword("");
+      setShowPassword(false);
     }
   }, [employeeData, isOpen]);
 
@@ -84,7 +90,7 @@ export default function EmployeeModal({
   const validateField = (name: string, value: string) => {
     let errorMsg = "";
 
-    if (!value.trim() && name !== "password") {
+    if (!value.trim() && name !== "password" && name !== "middle_name") {
       errorMsg = "This field is strictly required.";
     } else if (name === "contact_number") {
       if (value.length !== 11) {
@@ -94,8 +100,8 @@ export default function EmployeeModal({
       }
     } else if (name === "username" && value.trim().length < 4) {
       errorMsg = "Username must be at least 4 characters long.";
-    } else if (name === "password" && !isEditMode && value.length < 6) {
-      errorMsg = "Password must be at least 6 characters long.";
+    } else if (name === "password" && !isEditMode && value.length < 12) {
+      errorMsg = "Password must be at least 12 characters long.";
     }
 
     // Update errors object dynamically
@@ -131,7 +137,6 @@ export default function EmployeeModal({
     const requiredStrings = [
       "first_name",
       "last_name",
-      "middle_name",
       "username",
       "role",
     ];
@@ -157,15 +162,19 @@ export default function EmployeeModal({
     }
 
     // Password context dependency checks
-    if (!isEditMode && (!formData.password || formData.password.length < 6)) {
-      newErrors.password = "Password must be at least 6 characters long.";
+    if (!isEditMode && (!formData.password || formData.password.length < 12)) {
+      newErrors.password = "Password must be at least 12 characters long.";
     } else if (
       isEditMode &&
       formData.password &&
-      formData.password.length < 6
+      formData.password.length < 12
     ) {
       newErrors.password =
-        "Password updates must be at least 6 characters long.";
+        "Password updates must be at least 12 characters long.";
+    }
+
+    if ((!isEditMode || formData.password) && confirmPassword !== formData.password) {
+      newErrors.confirmPassword = "Passwords do not match.";
     }
 
     setErrors(newErrors);
@@ -212,15 +221,15 @@ export default function EmployeeModal({
 
   return (
     <Sheet open={isOpen} onOpenChange={onClose}>
-      <SheetContent className="w-full sm:max-w-[450px] bg-[#faf8f5] p-6 sm:p-8 overflow-y-auto custom-scrollbar border-l border-gray-200 shadow-2xl">
+      <SheetContent className="w-full sm:max-w-[450px] bg-white p-6 sm:p-7 overflow-y-auto custom-scrollbar border-l border-[#EAEFEA] shadow-2xl">
         <SheetHeader className="mb-6">
-          <SheetTitle className="text-2xl font-bold text-[#1e293b]">
+          <SheetTitle className="text-xl font-serif font-bold text-[#313c34]">
             {isEditMode ? "Edit Employee Account" : "Register New Account"}
           </SheetTitle>
           <SheetDescription>
             {isEditMode
               ? "Modify the assigned credentials and details below."
-              : "Generate a new system access profile for front-office operations."}
+              : "Create an account with only the access required for this role."}
           </SheetDescription>
         </SheetHeader>
 
@@ -244,12 +253,12 @@ export default function EmployeeModal({
                 htmlFor="first_name"
                 className={errors.first_name ? "text-red-600" : ""}
               >
-                First Name
+                First Name <span className="text-red-500">*</span>
               </Label>
               <Input
                 id="first_name"
                 className={getInputClass("first_name")}
-                placeholder="Juan"
+                placeholder="Enter first name"
                 value={formData.first_name}
                 onChange={(e) => handleChange("first_name", e.target.value)}
               />
@@ -264,12 +273,12 @@ export default function EmployeeModal({
                 htmlFor="last_name"
                 className={errors.last_name ? "text-red-600" : ""}
               >
-                Last Name
+                Last Name <span className="text-red-500">*</span>
               </Label>
               <Input
                 id="last_name"
                 className={getInputClass("last_name")}
-                placeholder="Dela Cruz"
+                placeholder="Enter last name"
                 value={formData.last_name}
                 onChange={(e) => handleChange("last_name", e.target.value)}
               />
@@ -286,12 +295,12 @@ export default function EmployeeModal({
               htmlFor="middle_name"
               className={errors.middle_name ? "text-red-600" : ""}
             >
-              Middle Name
+              Middle Name <span className="text-xs font-normal text-gray-400">(optional)</span>
             </Label>
             <Input
               id="middle_name"
               className={getInputClass("middle_name")}
-              placeholder="Santos"
+              placeholder="Optional middle name"
               value={formData.middle_name}
               onChange={(e) => handleChange("middle_name", e.target.value)}
             />
@@ -310,7 +319,7 @@ export default function EmployeeModal({
                 htmlFor="contact_number"
                 className={errors.contact_number ? "text-red-600" : ""}
               >
-                Mobile Contact Number
+                Mobile Contact Number <span className="text-red-500">*</span>
               </Label>
               <span
                 className={`text-[10px] font-mono ${formData.contact_number.length === 11 ? "text-green-600 font-bold" : "text-gray-400"}`}
@@ -322,7 +331,7 @@ export default function EmployeeModal({
               id="contact_number"
               type="tel"
               className={getInputClass("contact_number") + " font-mono text-sm"}
-              placeholder="09171234567"
+              placeholder="Enter mobile number"
               value={formData.contact_number}
               onChange={(e) => handleChange("contact_number", e.target.value)}
             />
@@ -340,12 +349,12 @@ export default function EmployeeModal({
                 htmlFor="username"
                 className={errors.username ? "text-red-600" : ""}
               >
-                Username
+                Username <span className="text-red-500">*</span>
               </Label>
               <Input
                 id="username"
                 className={getInputClass("username")}
-                placeholder="user_jd"
+                placeholder="Choose a username"
                 value={formData.username}
                 onChange={(e) => handleChange("username", e.target.value)}
               />
@@ -356,7 +365,7 @@ export default function EmployeeModal({
               )}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="role">System Role</Label>
+              <Label htmlFor="role">System Role <span className="text-red-500">*</span></Label>
               <select
                 id="role"
                 className="flex h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#4a5a4a]"
@@ -369,7 +378,7 @@ export default function EmployeeModal({
             </div>
           </div>
 
-          <div className="space-y-1.5 bg-gray-50/50 p-4 rounded-xl border border-gray-100">
+          <div className="space-y-3 bg-[#F8FAF7] p-4 rounded-xl border border-[#EAEFEA]">
             <Label
               htmlFor="password"
               className={errors.password ? "text-red-600" : ""}
@@ -383,12 +392,12 @@ export default function EmployeeModal({
             </Label>
             <Input
               id="password"
-              type="password"
+              type={showPassword ? "text" : "password"}
               className={getInputClass("password")}
               placeholder={
                 isEditMode
                   ? "••••••••"
-                  : "Create a strong password (min 6 chars)"
+                  : "Enter a temporary password (min 12 characters)"
               }
               value={formData.password}
               onChange={(e) => handleChange("password", e.target.value)}
@@ -398,13 +407,35 @@ export default function EmployeeModal({
                 <AlertCircle className="h-3 w-3 inline" /> {errors.password}
               </p>
             )}
+            <div className="space-y-1.5">
+              <Label htmlFor="confirm-password" className={errors.confirmPassword ? "text-red-600" : ""}>
+                Confirm password {isEditMode ? "(when changing password)" : <span className="text-red-500">*</span>}
+              </Label>
+              <Input
+                id="confirm-password"
+                type={showPassword ? "text" : "password"}
+                className={getInputClass("confirmPassword")}
+                placeholder="Re-enter temporary password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+              />
+              {errors.confirmPassword && <p className="text-[11px] text-red-500 font-medium flex items-center gap-1"><AlertCircle className="h-3 w-3 inline" />{errors.confirmPassword}</p>}
+            </div>
+            <p className="text-[11px] leading-relaxed text-[#526157]">
+              Use at least 12 characters. The staff member must change this temporary password at first sign-in.
+            </p>
+            <label className="inline-flex items-center gap-2 text-[11px] text-[#526157] cursor-pointer select-none">
+              <input type="checkbox" checked={showPassword} onChange={(e) => setShowPassword(e.target.checked)} className="rounded border-[#C9D3CA] text-[#4A5D4E] focus:ring-[#4A5D4E]" />
+              {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              Show password
+            </label>
           </div>
 
           <div className="flex gap-3 pt-6 pb-4">
             <Button
               type="button"
               variant="outline"
-              className="flex-1 bg-white border-gray-300"
+              className="flex-1 bg-white border-[#DCE4DD] text-[#526157] rounded-lg"
               onClick={onClose}
             >
               Cancel
@@ -412,13 +443,13 @@ export default function EmployeeModal({
             <Button
               type="submit"
               disabled={mutation.isPending}
-              className="flex-1 bg-[#4A5D4E] hover:bg-[#3b4b3e] text-white shadow-md font-bold"
+              className="flex-1 bg-[#4A5D4E] hover:bg-[#3b4b3e] text-white shadow-sm rounded-lg font-bold"
             >
               {mutation.isPending
                 ? "Syncing Server..."
                 : isEditMode
-                  ? "Update Account"
-                  : "Create Account"}
+                  ? "Update account"
+                  : "Create account"}
             </Button>
           </div>
         </form>

@@ -1,0 +1,14 @@
+# Local secrets
+backend/.env
+frontend/.env
+
+# Dependencies and generated output
+**/node_modules/
+frontend/dist/
+frontend/build/
+backend/uploads/
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/

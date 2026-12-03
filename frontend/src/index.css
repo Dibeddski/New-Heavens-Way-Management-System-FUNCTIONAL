@@ -84,3 +84,63 @@
     @apply font-sans;
   }
 }
+
+/* New Heaven's Way UI system — shared page surfaces and form controls. */
+:root {
+  --nhw-cream: #f9f8f3;
+  --nhw-surface: #fdfcf8;
+  --nhw-green: #4a5d4e;
+  --nhw-green-dark: #3b4b3e;
+  --nhw-ink: #313c34;
+  --nhw-border: #eaefea;
+}
+
+body {
+  background: var(--nhw-cream);
+  color: var(--nhw-ink);
+}
+
+.nhw-page {
+  width: 100%;
+  padding: 24px;
+  background: var(--nhw-surface);
+  color: var(--nhw-ink);
+}
+
+.nhw-page input:not([type="checkbox"]):not([type="radio"]),
+.nhw-page select,
+.nhw-page textarea {
+  border-color: var(--nhw-border);
+  border-radius: 10px;
+}
+
+.nhw-page input:focus,
+.nhw-page select:focus,
+.nhw-page textarea:focus {
+  outline: none;
+  border-color: #91a095;
+  box-shadow: 0 0 0 3px rgb(74 93 78 / 9%);
+}
+
+.nhw-page table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.nhw-page table thead th {
+  color: #65736a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.nhw-page table tbody tr {
+  border-color: #eef1ed;
+}
+
+@media (max-width: 767px) {
+  .nhw-page {
+    padding: 16px;
+  }
+}

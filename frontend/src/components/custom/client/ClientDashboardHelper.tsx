@@ -6,17 +6,20 @@ import { Button } from "@/components/ui/button";
 export function StatMiniCard({
   label,
   value,
+  subValue,
 }: {
   label: string;
   value: string;
   isCurrency?: boolean;
+  subValue?: string;
 }) {
   return (
-    <div className="bg-white px-4 py-2 rounded-lg border border-gray-100 shadow-sm flex flex-col min-w-[120px]">
+    <div className="bg-white px-4 py-2.5 rounded-xl border border-[#EAEFEA] shadow-sm flex flex-col min-w-[120px]">
       <span className="text-[10px] uppercase tracking-wider text-gray-400 font-bold">
         {label}
       </span>
-      <span className="text-sm font-bold text-[#1e293b]">{value}</span>
+      <span className="text-sm font-bold text-[#313c34]">{value}</span>
+      {subValue && <span className="text-[9px] text-gray-500 mt-0.5">{subValue}</span>}
     </div>
   );
 }
@@ -33,11 +36,11 @@ export function InfoCard({
   onAdd?: () => void;
 }) {
   return (
-    <Card className="border-none shadow-sm bg-white overflow-hidden flex flex-col">
-      <CardHeader className="flex flex-row items-center justify-between border-b border-black pt-1 pb-2 px-4 shrink-0">
+    <Card className="border border-[#EAEFEA] shadow-sm bg-white overflow-hidden flex flex-col rounded-xl">
+      <CardHeader className="flex flex-row items-center justify-between border-b border-[#EAEFEA] py-3 px-4 shrink-0">
         <div className="flex items-center gap-2">
           {icon}
-          <CardTitle className="text-xs font-bold text-gray-600 uppercase tracking-tight">
+          <CardTitle className="text-[10px] font-bold text-[#526157] uppercase tracking-wide">
             {title}
           </CardTitle>
         </div>

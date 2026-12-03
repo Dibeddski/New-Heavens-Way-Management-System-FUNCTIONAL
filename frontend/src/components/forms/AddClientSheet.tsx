@@ -61,7 +61,7 @@ export default function AddClientSheet({
 
     if (!val.trim()) {
       setErrors((prev) => ({ ...prev, [field]: "This field is required." }));
-    } else if (!/^[a-zA-Z\sñÑ\-]*$/.test(val)) {
+    } else if (!/^[a-zA-Z\sñÑ-]*$/.test(val)) {
       setErrors((prev) => ({
         ...prev,
         [field]: "Letters only. No numbers or special characters.",
@@ -103,15 +103,18 @@ export default function AddClientSheet({
     e.preventDefault();
     const newErrors: Record<string, string> = {};
 
-    const nameRegex = /^[a-zA-Z\sñÑ\-]+$/;
+    const nameRegex = /^[a-zA-Z\sñÑ-]+$/;
     const phoneRegex = /^\+639\d{9}$/;
 
     if (!nameRegex.test(formData.first_name || ""))
       newErrors.first_name = "Valid first name is required.";
     if (!nameRegex.test(formData.last_name || ""))
       newErrors.last_name = "Valid last name is required.";
-    if (!nameRegex.test(formData.middle_name || ""))
-      newErrors.middle_name = "Valid middle name is required.";
+    if (
+      !formData.no_middle_name &&
+      formData.middle_name &&
+      !nameRegex.test(formData.middle_name)
+    ) newErrors.middle_name = "Use letters only for the middle name.";
     if (!phoneRegex.test(formData.contact_number || ""))
       newErrors.contact_number = "Must be a valid PH number (+639XXXXXXXXX).";
     if (!formData.birthdate) newErrors.birthdate = "Birthdate is required.";
@@ -120,6 +123,8 @@ export default function AddClientSheet({
     if (!formData.province) newErrors.province = "Province is required.";
     if (!formData.city) newErrors.city = "City is required.";
     if (!formData.barangay) newErrors.barangay = "Barangay is required.";
+    if (!formData.street_address?.trim()) newErrors.street_address = "Street / house number is required.";
+    if (!formData.zip_code?.trim()) newErrors.zip_code = "ZIP code is required.";
     if (!formData.prepared_by)
       newErrors.prepared_by = "Assisting staff is required.";
 
@@ -137,10 +142,10 @@ export default function AddClientSheet({
       <SheetContent className="w-full sm:max-w-[540px] bg-[#faf8f5] p-8 border-l border-gray-200 overflow-y-auto">
         <SheetHeader className="mb-6">
           <SheetTitle className="text-2xl font-bold text-[#1e293b]">
-            Register New Client
+            Register Client
           </SheetTitle>
           <SheetDescription>
-            Enter the personal details and address of the new cemetery client.
+            Complete the client registration details to begin the Purchase Application Form.
           </SheetDescription>
         </SheetHeader>
 
@@ -198,28 +203,31 @@ export default function AddClientSheet({
             </div>
 
             <div className="space-y-2 col-span-2">
-              <Label
-                htmlFor="middle_name"
-                className={errors.middle_name ? "text-red-500" : ""}
-              >
-                Middle Name <span className="text-red-500">*</span>
+              <Label htmlFor="middle_name" className={errors.middle_name ? "text-red-500" : ""}>
+                Middle Name <span className="text-xs font-normal text-gray-400">(optional)</span>
               </Label>
               <Input
                 id="middle_name"
                 placeholder="e.g. Santos"
-                value={formData.middle_name || ""}
+                value={formData.no_middle_name ? "" : formData.middle_name || ""}
+                disabled={Boolean(formData.no_middle_name)}
                 onChange={(e) => handleNameChange(e, "middle_name")}
-                className={
-                  errors.middle_name
-                    ? "border-red-500 bg-red-50 focus-visible:ring-red-500"
-                    : "bg-white"
-                }
+                className={errors.middle_name ? "border-red-500 bg-red-50 focus-visible:ring-red-500" : "bg-white"}
               />
-              {errors.middle_name && (
-                <p className="text-[10px] text-red-500 font-medium">
-                  {errors.middle_name}
-                </p>
-              )}
+              <label className="inline-flex items-center gap-2 text-xs text-[#526157]">
+                <input
+                  type="checkbox"
+                  checked={Boolean(formData.no_middle_name)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setFormData({ ...formData, no_middle_name: checked, middle_name: checked ? "" : formData.middle_name || "" });
+                    setErrors((prev) => ({ ...prev, middle_name: "" }));
+                  }}
+                  className="rounded border-gray-300 text-[#4A5D4E] focus:ring-[#4A5D4E]"
+                />
+                No middle name
+              </label>
+              {errors.middle_name && <p className="text-[10px] text-red-500 font-medium">{errors.middle_name}</p>}
             </div>
           </div>
 
@@ -256,6 +264,7 @@ export default function AddClientSheet({
                     : "bg-white"
                 }
               />
+              <p className="text-[10px] text-gray-400">Select the year first, then month and day.</p>
               {errors.birthdate && (
                 <p className="text-[10px] text-red-500 font-medium">
                   {errors.birthdate}
@@ -453,6 +462,38 @@ export default function AddClientSheet({
                     {errors.barangay}
                   </p>
                 )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-4">
+              <div className="col-span-2 space-y-2">
+                <Label htmlFor="street_address">Street / House Number <span className="text-red-500">*</span></Label>
+                <Input
+                  id="street_address"
+                  placeholder="House no., street, subdivision"
+                  value={formData.street_address || ""}
+                  onChange={(e) => {
+                    setFormData({ ...formData, street_address: e.target.value });
+                    setErrors((prev) => ({ ...prev, street_address: "" }));
+                  }}
+                  className={errors.street_address ? "border-red-500 bg-red-50" : "bg-white"}
+                />
+                {errors.street_address && <p className="text-[10px] text-red-500">{errors.street_address}</p>}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="zip_code">ZIP Code <span className="text-red-500">*</span></Label>
+                <Input
+                  id="zip_code"
+                  placeholder="e.g. 4100"
+                  inputMode="numeric"
+                  value={formData.zip_code || ""}
+                  onChange={(e) => {
+                    setFormData({ ...formData, zip_code: e.target.value.replace(/\D/g, "").slice(0, 10) });
+                    setErrors((prev) => ({ ...prev, zip_code: "" }));
+                  }}
+                  className={errors.zip_code ? "border-red-500 bg-red-50" : "bg-white"}
+                />
+                {errors.zip_code && <p className="text-[10px] text-red-500">{errors.zip_code}</p>}
               </div>
             </div>
           </div>

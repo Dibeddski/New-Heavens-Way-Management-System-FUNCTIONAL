@@ -1,5 +1,4 @@
 // pages/request/RequestPage.tsx
-import React from "react";
 import axios from "axios";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -77,11 +76,11 @@ export default function RequestPage() {
   }
 
   return (
-    <div className="w-full bg-[#FDFCF8] font-sans p-2 md:p-4 space-y-6">
+    <div className="nhw-page min-h-full space-y-6">
       {/* Dynamic Page Header */}
       <div>
-        <h1 className="text-3xl font-serif font-bold text-[#2A3B2E]">
-          Administrative Approvals
+        <h1 className="text-[30px] leading-9 font-serif font-bold text-[#313c34]">
+          Approvals
         </h1>
         <p className="text-sm text-gray-500 mt-1 font-medium">
           Review, approve, or reject operational changes requested by team members.
@@ -94,7 +93,7 @@ export default function RequestPage() {
           <div className="h-16 w-16 bg-[#E8F0EA] rounded-full flex items-center justify-center mb-4">
             <ClipboardList className="h-8 w-8 text-[#4A5D4E]" />
           </div>
-          <h3 className="text-lg font-bold text-[#2A3B2E]">All Caught Up!</h3>
+          <h3 className="text-lg font-bold text-[#313c34]">All Caught Up!</h3>
           <p className="text-sm text-gray-400 mt-1 text-center max-w-sm font-medium">
             There are currently no pending requests requiring administrator authorization.
           </p>
@@ -114,7 +113,7 @@ export default function RequestPage() {
             return (
               <div
                 key={req.id}
-                className="bg-white border border-gray-100 rounded-2xl p-5 md:p-6 shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 transition-all hover:shadow-md"
+                className="bg-white border border-[#EAEFEA] rounded-2xl p-5 md:p-6 shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 transition-all hover:shadow-md"
               >
                 <div className="flex items-start gap-4 w-full">
                   {/* Left Side: Layout Avatar matching the Screenshot Context */}
@@ -152,7 +151,7 @@ export default function RequestPage() {
                       </span>
                     </div>
 
-                    <h3 className="text-sm md:text-base font-bold text-[#2A3B2E] break-words leading-snug">
+                    <h3 className="text-sm md:text-base font-bold text-[#313c34] break-words leading-snug">
                       {sanitizeDescription(req.description)}
                     </h3>
                     
@@ -176,7 +175,7 @@ export default function RequestPage() {
                     }
                     disabled={resolveRequest.isPending}
                     variant="outline"
-                    className="flex-1 lg:flex-none border-red-200 text-red-500 hover:bg-red-50/50 hover:text-red-600 rounded-xl px-5 font-bold text-sm h-10 transition active:scale-98"
+                    className="flex-1 lg:flex-none border-red-200 text-red-500 hover:bg-red-50/50 hover:text-red-600 rounded-lg px-5 font-bold text-sm h-10 transition active:scale-98"
                   >
                     <XCircle className="h-4 w-4 mr-1.5" /> Reject
                   </Button>
@@ -189,7 +188,7 @@ export default function RequestPage() {
                       })
                     }
                     disabled={resolveRequest.isPending}
-                    className="flex-1 lg:flex-none bg-[#2E3F33] hover:bg-[#223026] text-white shadow-sm rounded-xl px-5 font-bold text-sm h-10 transition active:scale-98"
+                    className="flex-1 lg:flex-none bg-[#4A5D4E] hover:bg-[#3B4B3E] text-white shadow-sm rounded-lg px-5 font-bold text-sm h-10 transition active:scale-98"
                   >
                     <CheckCircle className="h-4 w-4 mr-1.5" /> Approve
                   </Button>

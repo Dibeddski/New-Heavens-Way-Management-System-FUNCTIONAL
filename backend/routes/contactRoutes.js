@@ -13,7 +13,15 @@ router.post("/:id/co-purchasers", async (req, res) => {
       last_name,
       middle_name,
       contact_number,
-      prepared_by, // Staff name string from frontend dropdown
+      relation,
+      birthdate,
+      civil_status,
+      province,
+      city,
+      barangay,
+      street_address,
+      zip_code,
+      prepared_by, // Staff name string from frontend
       employee_id, // Background user account identifier
     } = req.body;
 
@@ -47,8 +55,8 @@ router.post("/:id/co-purchasers", async (req, res) => {
 
     const sql = `
       INSERT INTO co_purchaser 
-      (co_purchaser_id, client_id, transaction_id, first_name, last_name, middle_name, contact_number, prepared_by, is_deleted) 
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+      (co_purchaser_id, client_id, transaction_id, first_name, last_name, middle_name, contact_number, relation, birthdate, civil_status, province, city, barangay, street_address, zip_code, prepared_by, is_deleted)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
     `;
 
     await db.query(sql, [
@@ -59,7 +67,15 @@ router.post("/:id/co-purchasers", async (req, res) => {
       last_name,
       middle_name || "",
       contact_number,
-      prepared_by,
+      relation || "",
+      birthdate || null,
+      civil_status || "",
+      province || "",
+      city || "",
+      barangay || "",
+      street_address || "",
+      zip_code || "",
+      prepared_by || "",
     ]);
 
     // Format safe audit logger context target
@@ -88,10 +104,8 @@ router.post("/:id/contact-persons", async (req, res) => {
       transaction_id,
       first_name,
       last_name,
-      middle_name,
       relation,
       contact_number,
-      prepared_by, // Staff name string from frontend dropdown
       employee_id, // Background user account identifier
     } = req.body;
 
@@ -135,10 +149,10 @@ router.post("/:id/contact-persons", async (req, res) => {
       transaction_id,
       first_name,
       last_name,
-      middle_name || "",
+      "",
       relation,
       contact_number,
-      prepared_by,
+      "",
     ]);
 
     const activeEmployee =
@@ -147,7 +161,7 @@ router.post("/:id/contact-persons", async (req, res) => {
     await logAudit(
       activeEmployee,
       "ADD CONTACT PERSON",
-      `Added contact person ${first_name} ${last_name} (${relation}) to Plot ${txnCheck[0].plot_id}. Processed by ${prepared_by}.`,
+      `Added emergency contact ${first_name} ${last_name} (${relation}) to Plot ${txnCheck[0].plot_id}.`,
       transaction_id,
     );
 
